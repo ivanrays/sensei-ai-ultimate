@@ -172,11 +172,24 @@ class ScreenCaptureService : Service() {
                 } else if (ocr.pairedBarSummaries.isNotEmpty()) {
                     " | ПАРЫ Bid/Ask: " + ocr.pairedBarSummaries.joinToString(" ; ")
                 } else ""
+                val sourceCalibration = ocr.priceAxisCalibration?.toSourceCoordinates(scale)
+                val mappedCandidates = if (sourceCalibration != null) {
+                    CandlePriceCandidateMapper.map(candles.candleGeometry, sourceCalibration)
+                } else emptyList()
+                val candlePriceDetails = when {
+                    sourceCalibration == null ->
+                        " | PRICE-MAPPED CANDLES: 0 — ценовая шкала не прошла проверку"
+                    mappedCandidates.isEmpty() ->
+                        " | PRICE-MAPPED CANDLES: 0 — геометрия вне откалиброванного диапазона"
+                    else ->
+                        " | PRICE-MAPPED CANDLES: ${mappedCandidates.size} кандидатов; " +
+                            "это ещё не подтверждённые OHLC"
+                }
                 publishDiagnostic(
                     "Footprint OCR: ${ocr.summary} | чисел: ${ocr.numericTokens} | ${ocr.geometrySummary}" +
                         (if (found.isNotEmpty()) " | заголовки: ${found.joinToString()}" else "") +
                         " | ${signalText}" + barDetails +
-                        " | PRICE AXIS: ${ocr.priceAxisSummary}"
+                        " | PRICE AXIS: ${ocr.priceAxisSummary}" + candlePriceDetails
                 )
                 notifyPreliminarySignal(signalText)
                 }
