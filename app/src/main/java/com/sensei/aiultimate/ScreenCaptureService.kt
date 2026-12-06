@@ -3,6 +3,7 @@ package com.sensei.aiultimate
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -29,7 +30,9 @@ class ScreenCaptureService : Service() {
         const val ACTION_FRAME_DIAGNOSTICS = "com.sensei.aiultimate.FRAME_DIAGNOSTICS"
         const val EXTRA_DIAGNOSTIC_MESSAGE = "diagnostic_message"
         private const val CHANNEL_ID = "sensei_capture"
+        private const val SIGNAL_CHANNEL_ID = "sensei_signals"
         private const val NOTIFICATION_ID = 731
+        private const val SIGNAL_NOTIFICATION_ID = 732
     }
 
     private var projection: MediaProjection? = null
@@ -38,6 +41,8 @@ class ScreenCaptureService : Service() {
     private var lastAnalysisAt = 0L
     private var lastOcrAt = 0L
     private var ocrInFlight = false
+    private var lastAlertKey = ""
+    private var lastAlertAt = 0L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createNotificationChannel()
@@ -174,6 +179,7 @@ class ScreenCaptureService : Service() {
                         (if (found.isNotEmpty()) " | заголовки: ${found.joinToString()}" else "") +
                         " | ${signalText}" + barDetails
                 )
+                notifyPreliminarySignal(signalText)
                 }
             } catch (_: Exception) {
                 if (!ocrBitmap.isRecycled) ocrBitmap.recycle()
@@ -240,6 +246,70 @@ class ScreenCaptureService : Service() {
             setPackage(packageName)
             putExtra(EXTRA_DIAGNOSTIC_MESSAGE, message)
         })
+    }
+
+    /**
+     * Sends a throttled heads-up only for preliminary OCR imbalance decisions.
+     * The alert explicitly says price confirmation is missing and is not an entry instruction.
+     */
+    private fun notifyPreliminarySignal(signal: String) {
+        val direction = when {
+            signal.contains("ПРЕДВАРИТЕЛЬНЫЙ CALL") -> "CALL"
+            signal.contains("ПРЕДВАРИТЕЛЬНЫЙ PUT") -> "PUT"
+            else -> return
+        }
+        val now = System.currentTimeMillis()
+        if (direction == lastAlertKey && now - lastAlertAt < 90_000L) return
+        lastAlertKey = direction
+        lastAlertAt = now
+
+        if (Build.VERSION.SDK_INT >= 26) {
+            val channel = NotificationChannel(
+                SIGNAL_CHANNEL_ID,
+                "SENSEI preliminary signals",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Предварительные предупреждения по экранному Footprint OCR"
+            }
+            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                .createNotificationChannel(channel)
+        }
+
+        val openApp = PendingIntent.getActivity(
+            this,
+            732,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or
+                (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
+        )
+        val notification = if (Build.VERSION.SDK_INT >= 26) {
+            Notification.Builder(this, SIGNAL_CHANNEL_ID)
+                .setContentTitle("SENSEI: предварительный $direction")
+                .setContentText("Footprint OCR совпал. Цена ещё не подтверждена — проверь график вручную.")
+                .setStyle(Notification.BigTextStyle().bigText(
+                    "Предварительное направление: $direction. " +
+                        "Это оценка по распознанным экранным Bid/Ask, а не подтверждённый вход. " +
+                        "Извлечение OHLC и подтверждение движения цены ещё не выполнены. " +
+                        "Срок экспирации не рассчитывается."
+                ))
+                .setSmallIcon(android.R.drawable.ic_menu_view)
+                .setContentIntent(openApp)
+                .setAutoCancel(true)
+                .build()
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+                .setContentTitle("SENSEI: предварительный $direction")
+                .setContentText("Цена ещё не подтверждена — проверь график вручную.")
+                .setSmallIcon(android.R.drawable.ic_menu_view)
+                .setContentIntent(openApp)
+                .setAutoCancel(true)
+                .build()
+        }
+        (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+            .notify(SIGNAL_NOTIFICATION_ID, notification)
     }
 
     private fun buildNotification(): Notification {
