@@ -96,6 +96,30 @@ class MarketStructureAnalyzerTest {
 
 
     @Test
+    fun balancedDojiWicksDoNotCountAsDirectionalRejection() {
+        val candles = MutableList(19) {
+            Candle(open = 1.0, high = 1.002, low = 0.998, close = 1.0)
+        }
+        candles += Candle(open = 1.0, high = 1.002, low = 0.998, close = 1.0)
+
+        val result = MarketStructureAnalyzer.analyze(candles)
+        assertFalse(result.bullishRejection)
+        assertFalse(result.bearishRejection)
+    }
+
+    @Test
+    fun dominantLowerWickCanCountAsBullishRejection() {
+        val candles = MutableList(19) {
+            Candle(open = 1.0, high = 1.002, low = 0.998, close = 1.0)
+        }
+        candles += Candle(open = 1.0, high = 1.001, low = 0.995, close = 1.001)
+
+        val result = MarketStructureAnalyzer.analyze(candles)
+        assertTrue(result.bullishRejection)
+        assertFalse(result.bearishRejection)
+    }
+
+    @Test
     fun unclearStructureIsBlockedByConfluenceFilter() {
         val candles = List(20) {
             Candle(open = 1.0, high = 1.002, low = 0.998, close = 1.0)
