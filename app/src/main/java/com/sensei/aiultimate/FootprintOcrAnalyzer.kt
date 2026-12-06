@@ -20,32 +20,30 @@ data class FootprintOcrResult(
     val numericRows: Int,
     val multiColumnRows: Int,
     val numericColumns: Int,
-    val geometrySummary: String
+    val geometrySummary: String,
+    val pairedBarSummaries: List<String>
 )
 
-/**
- * OCR geometry diagnostics. It locates text boxes and estimates numeric row/column
- * structure. It deliberately does not infer Bid/Ask values or Delta from OCR alone.
- */
 object FootprintOcrAnalyzer {
     private val recognizer: TextRecognizer by lazy {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     }
 
     private data class Token(val text: String, val box: Rect) {
-        val centerX: Int get() = box.centerX()
-        val centerY: Int get() = box.centerY()
-        val height: Int get() = max(1, box.height())
+        val x: Int get() = box.centerX()
+        val y: Int get() = box.centerY()
+        val h: Int get() = max(1, box.height())
+        val number: Long? get() = text.replace(",", "").replace(".", "").toLongOrNull()
     }
 
+    private data class Row(val tokens: MutableList<Token>)
+    private data class XColumn(val x: Int, val cells: MutableMap<Int, Token>)
+
     fun analyze(bitmap: Bitmap, callback: (FootprintOcrResult) -> Unit) {
-        val image = InputImage.fromBitmap(bitmap, 0)
-        recognizer.process(image)
+        recognizer.process(InputImage.fromBitmap(bitmap, 0))
             .addOnSuccessListener { result ->
-                val allText = result.text
-                val normalized = allText.lowercase()
-                    .replace("×", "x")
-                    .replace("|", " ")
+                val text = result.text
+                val normalized = text.lowercase().replace("×", "x").replace("|", " ")
                 val bid = Regex("\\bbid\\b").containsMatchIn(normalized) ||
                     Regex("\\bb\\s*/?\\s*a\\b").containsMatchIn(normalized)
                 val ask = Regex("\\bask\\b").containsMatchIn(normalized)
@@ -60,34 +58,72 @@ object FootprintOcrAnalyzer {
                         }
                     }
                 }
-                val numeric = tokens.filter { Regex("^[-+]?\\d[\\d,.]*$").matches(it.text) }
-                val medianHeight = numeric.map { it.height }.sorted()
-                    .let { values -> if (values.isEmpty()) 12 else values[values.size / 2] }
+                val numeric = tokens.filter {
+                    Regex("^[-+]?\\d[\\d,.]*$").matches(it.text) && it.number != null
+                }
+                val medianHeight = numeric.map { it.h }.sorted()
+                    .let { if (it.isEmpty()) 12 else it[it.size / 2] }
                 val rowTolerance = max(8, (medianHeight * 0.8).toInt())
-                val columnTolerance = max(18, medianHeight * 2)
+                val xTolerance = max(12, (medianHeight * 1.15).toInt())
 
-                val rows = mutableListOf<MutableList<Token>>()
-                numeric.sortedBy { it.centerY }.forEach { token ->
+                val rows = mutableListOf<Row>()
+                numeric.sortedBy { it.y }.forEach { token ->
                     val row = rows.lastOrNull()
-                    if (row != null && abs(row.map { it.centerY }.average().toInt() - token.centerY) <= rowTolerance) {
-                        row.add(token)
+                    if (row != null && abs(row.tokens.map { it.y }.average().toInt() - token.y) <= rowTolerance) {
+                        row.tokens.add(token)
                     } else {
-                        rows.add(mutableListOf(token))
+                        rows.add(Row(mutableListOf(token)))
                     }
                 }
 
-                val xCenters = numeric.map { it.centerX }.sorted()
-                val columns = mutableListOf<Int>()
-                xCenters.forEach { x ->
-                    val last = columns.lastOrNull()
-                    if (last == null || abs(last - x) > columnTolerance) columns.add(x)
-                    else columns[columns.lastIndex] = (last + x) / 2
+                val columns = mutableListOf<XColumn>()
+                numeric.sortedBy { it.x }.forEach { token ->
+                    val rowIndex = rows.indexOfFirst { token in it.tokens }
+                    val nearest = columns.minByOrNull { abs(it.x - token.x) }
+                    if (nearest != null && abs(nearest.x - token.x) <= xTolerance) {
+                        if (rowIndex >= 0) nearest.cells[rowIndex] = token
+                    } else {
+                        val cells = mutableMapOf<Int, Token>()
+                        if (rowIndex >= 0) cells[rowIndex] = token
+                        columns.add(XColumn(token.x, cells))
+                    }
                 }
-                val multiColumnRows = rows.count { row ->
-                    val centers = row.map { it.centerX }.sorted()
-                    centers.zipWithNext().count { (a, b) -> b - a > columnTolerance } >= 1
+                val ordered = columns.sortedBy { it.x }
+                val gaps = ordered.zipWithNext { a, b -> b.x - a.x }.sorted()
+                val medianGap = if (gaps.isEmpty()) 0 else gaps[gaps.size / 2]
+                val pairLimit = when {
+                    ordered.size == 2 -> Int.MAX_VALUE
+                    medianGap > 0 -> (medianGap * 0.72).toInt()
+                    else -> 0
                 }
 
+                val pairs = mutableListOf<Pair<XColumn, XColumn>>()
+                var i = 0
+                while (i + 1 < ordered.size) {
+                    val left = ordered[i]
+                    val right = ordered[i + 1]
+                    val gap = right.x - left.x
+                    val sharedRows = left.cells.keys.intersect(right.cells.keys)
+                    if (gap <= pairLimit && sharedRows.size >= 3) {
+                        pairs.add(left to right)
+                        i += 2
+                    } else {
+                        i++
+                    }
+                }
+
+                val summaries = pairs.mapNotNull { (left, right) ->
+                    val shared = left.cells.keys.intersect(right.cells.keys)
+                    if (shared.size < 3) return@mapNotNull null
+                    val bidSum = shared.sumOf { left.cells[it]?.number ?: 0L }
+                    val askSum = shared.sumOf { right.cells[it]?.number ?: 0L }
+                    val deltaSum = askSum - bidSum
+                    "Bid $bidSum | Ask $askSum | Delta $deltaSum | строк ${shared.size}"
+                }
+                val multiRows = rows.count { row ->
+                    val xs = row.tokens.map { it.x }.sorted()
+                    xs.zipWithNext().count { (a, b) -> b - a > xTolerance } > 0
+                }
                 val headers = listOfNotNull(
                     if (bid) "Bid" else null,
                     if (ask) "Ask" else null,
@@ -96,26 +132,25 @@ object FootprintOcrAnalyzer {
                 )
                 val geometry = when {
                     numeric.isEmpty() -> "числовые ячейки не найдены"
-                    rows.size < 3 -> "мало числовых строк для проверки таблицы"
-                    columns.size < 2 -> "числа распознаны, но отдельные колонки не подтверждены"
-                    else -> "строк: ${rows.size}, числовых колонок примерно: ${columns.size}, строк с несколькими ячейками: $multiColumnRows"
+                    rows.size < 3 -> "мало числовых строк"
+                    summaries.isNotEmpty() -> "строк ${rows.size}, колонок ${ordered.size}; ${summaries.joinToString(" || ")}"
+                    else -> "строк ${rows.size}, колонок ${ordered.size}; пары Bid/Ask не подтверждены"
                 }
                 val summary = when {
-                    bid && ask && delta -> "Найдены Bid, Ask и Delta/CVD; геометрия ячеек проверяется отдельно"
-                    bid && ask -> "Найдены Bid и Ask; Delta пока не подтверждена"
-                    headers.isNotEmpty() -> "Найдены подписи: ${headers.joinToString()}; структура колонок не подтверждена"
+                    bid && ask -> "Найдены подписи Bid/Ask; проверена геометрия числовых колонок"
+                    headers.isNotEmpty() -> "Найдены подписи: ${headers.joinToString()}; пара колонок не подтверждена"
                     else -> "OCR пока не распознал заголовки Footprint"
                 }
                 callback(FootprintOcrResult(
-                    bid, ask, delta, volume, numeric.size, allText, summary,
-                    rows.size, multiColumnRows, columns.size, geometry
+                    bid, ask, delta, volume, numeric.size, text, summary,
+                    rows.size, multiRows, ordered.size, geometry, summaries
                 ))
             }
             .addOnFailureListener {
                 callback(FootprintOcrResult(
                     false, false, false, false, 0, "",
                     "Ошибка OCR: повторная попытка при следующем кадре",
-                    0, 0, 0, "геометрия недоступна"
+                    0, 0, 0, "геометрия недоступна", emptyList()
                 ))
             }
     }
