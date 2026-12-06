@@ -90,6 +90,22 @@ object MarketStructureAnalyzer {
         }
         if (bullishRejection) notes += "У последней свечи длинная нижняя тень: возможное отвержение более низких цен"
         if (bearishRejection) notes += "У последней свечи длинная верхняя тень: возможное отвержение более высоких цен"
+
+        // A confirmed swing level is used only as a reference. A wick beyond it
+        // followed by a close back inside is flagged as a possible failed breakout.
+        val resistance = highs.lastOrNull()
+        val support = lows.lastOrNull()
+        if (resistance != null && last.high > resistance && last.close <= resistance &&
+            lastRange > 0.0 && upperWick / lastRange >= 0.30
+        ) {
+            notes += "Возможный ложный пробой сопротивления: цена вышла выше уровня тенью, но закрылась обратно ниже; требуется подтверждение следующими свечами"
+        }
+        if (support != null && last.low < support && last.close >= support &&
+            lastRange > 0.0 && lowerWick / lastRange >= 0.30
+        ) {
+            notes += "Возможный ложный пробой поддержки: цена вышла ниже уровня тенью, но закрылась обратно выше; требуется подтверждение следующими свечами"
+        }
+
         if (rangeRatio > 2.2) notes += "Последний диапазон необычно велик относительно ATR"
         if (rangeRatio < 0.35) notes += "Последний диапазон очень мал относительно ATR"
 
