@@ -50,6 +50,35 @@ class PriceAxisCalibratorTest {
     }
 
     @Test
+    fun refusesConflictingPricesOnNearlyIdenticalOcrRows() {
+        assertNull(
+            PriceAxisCalibrator.calibrate(
+                listOf(
+                    PriceAxisLabel(100f, 1.1000),
+                    PriceAxisLabel(101f, 1.0900),
+                    PriceAxisLabel(200f, 1.0800),
+                    PriceAxisLabel(300f, 1.0700)
+                )
+            )
+        )
+    }
+
+    @Test
+    fun mergesIdenticalPricesOnNearlyIdenticalOcrRows() {
+        val result = PriceAxisCalibrator.calibrate(
+            listOf(
+                PriceAxisLabel(100f, 1.1000),
+                PriceAxisLabel(101f, 1.1000),
+                PriceAxisLabel(200f, 1.0900),
+                PriceAxisLabel(300f, 1.0800)
+            )
+        )
+        requireNotNull(result)
+        assertEquals(3, result.labelCount)
+        assertEquals(-0.0001, result.pricePerPixel, 0.000000001)
+    }
+
+    @Test
     fun refusesLessThanThreeLabels() {
         assertNull(
             PriceAxisCalibrator.calibrate(
