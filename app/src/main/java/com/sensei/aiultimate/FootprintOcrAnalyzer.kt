@@ -112,13 +112,37 @@ object FootprintOcrAnalyzer {
                     }
                 }
 
+                var runningCvd = 0L
                 val summaries = pairs.mapNotNull { (left, right) ->
-                    val shared = left.cells.keys.intersect(right.cells.keys)
+                    val shared = left.cells.keys.intersect(right.cells.keys).sorted()
                     if (shared.size < 3) return@mapNotNull null
                     val bidSum = shared.sumOf { left.cells[it]?.number ?: 0L }
                     val askSum = shared.sumOf { right.cells[it]?.number ?: 0L }
                     val deltaSum = askSum - bidSum
-                    "Bid $bidSum | Ask $askSum | Delta $deltaSum | строк ${shared.size}"
+                    runningCvd += deltaSum
+
+                    val rowVolumes = shared.map { row ->
+                        row to ((left.cells[row]?.number ?: 0L) + (right.cells[row]?.number ?: 0L))
+                    }
+                    val poc = rowVolumes.maxByOrNull { it.second }
+                    val askImbalances = shared.count { row ->
+                        val b = left.cells[row]?.number ?: 0L
+                        val a = right.cells[row]?.number ?: 0L
+                        a >= 10L && a >= b * 3L
+                    }
+                    val bidImbalances = shared.count { row ->
+                        val b = left.cells[row]?.number ?: 0L
+                        val a = right.cells[row]?.number ?: 0L
+                        b >= 10L && b >= a * 3L
+                    }
+                    val stacked = when {
+                        askImbalances >= 3 -> "stacked Ask imbalance"
+                        bidImbalances >= 3 -> "stacked Bid imbalance"
+                        else -> "нет подтверждённого stacked imbalance"
+                    }
+                    "Bid $bidSum | Ask $askSum | Delta $deltaSum | " +
+                        "CVD видимых баров $runningCvd | POC-строка ${poc?.first ?: "-"} | " +
+                        "Ask-imb $askImbalances / Bid-imb $bidImbalances | $stacked | строк ${shared.size}"
                 }
                 val multiRows = rows.count { row ->
                     val xs = row.tokens.map { it.x }.sorted()
