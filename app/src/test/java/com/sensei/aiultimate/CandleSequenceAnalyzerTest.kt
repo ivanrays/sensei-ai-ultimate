@@ -39,4 +39,23 @@ class CandleSequenceAnalyzerTest {
         assertFalse(result.accepted)
         assertTrue(result.marketTrend == MarketTrend.UNCLEAR)
     }
+    @Test
+    fun recognizesHigherHighsAndHigherLowsFromAValidatedRisingSequence() {
+        val closes = listOf(10.0, 12.0, 11.0, 13.0, 12.0, 14.0, 13.0, 15.0,
+            14.0, 16.0, 15.0, 17.0, 16.0, 18.0, 17.0, 19.0, 18.0)
+        val sequence = closes.mapIndexed { index, close ->
+            candidate((index + 1) * 10).copy(
+                bodyTopPrice = close,
+                bodyBottomPrice = close - 0.5,
+                estimatedHigh = close + 0.2,
+                estimatedLow = close - 0.7
+            )
+        }
+        val result = CandleSequenceAnalyzer.assess(sequence)
+        assertTrue(result.accepted)
+        assertTrue(result.marketTrend == MarketTrend.UPTREND)
+        assertTrue(result.swingHighCount >= 2)
+        assertTrue(result.swingLowCount >= 2)
+    }
+
 }
