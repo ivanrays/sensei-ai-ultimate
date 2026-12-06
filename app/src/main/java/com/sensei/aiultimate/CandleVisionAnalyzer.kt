@@ -38,6 +38,9 @@ data class CandleVisionResult(
  * Screenshot geometry only. It never turns screen coordinates into market prices.
  * OHLC requires a separately calibrated price axis and verified candle boundaries.
  */
+internal fun isNarrowCenteredWick(centerIsNeutral: Boolean, neutralHits: Int, radius: Int): Boolean =
+    centerIsNeutral && neutralHits in 1..(radius + 1)
+
 object CandleVisionAnalyzer {
     fun inspect(bitmap: Bitmap): CandleVisionResult {
         val width = bitmap.width
@@ -280,6 +283,7 @@ object CandleVisionAnalyzer {
         var scanned = 0
         while (if (direction < 0) y >= limitY else y <= limitY) {
             var neutralHits = 0
+            var centerIsNeutral = false
             for (dx in -radius..radius) {
                 val x = centerX + dx
                 if (x !in 1 until width || y !in 1 until height) continue
@@ -290,9 +294,15 @@ object CandleVisionAnalyzer {
                 val maxChannel = max(r, max(g, b))
                 val minChannel = min(r, min(g, b))
                 val luminance = (r + g + b) / 3
-                if (maxChannel - minChannel <= 42 && luminance in 55..225) neutralHits++
+                val neutral = maxChannel - minChannel <= 42 && luminance in 55..225
+                if (neutral) {
+                    neutralHits++
+                    if (dx == 0) centerIsNeutral = true
+                }
             }
-            if (neutralHits >= max(2, radius)) {
+            // A real wick should cross the candle center and remain narrow.
+            // A horizontal grid line usually lights up most/all pixels in this scan band.
+            if (isNarrowCenteredWick(centerIsNeutral, neutralHits, radius)) {
                 run++
                 bestRun = max(bestRun, run)
             } else {
@@ -303,7 +313,7 @@ object CandleVisionAnalyzer {
             scanned++
             if (scanned > 1000) break
         }
-        return if (bestRun >= 2) bestRun * direction.let { abs(it) } else 0
+        return if (bestRun >= 2) bestRun else 0
     }
 
     private fun median(values: List<Int>): Int {
