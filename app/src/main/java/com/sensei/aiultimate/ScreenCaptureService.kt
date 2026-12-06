@@ -177,6 +177,23 @@ class ScreenCaptureService : Service() {
                     CandlePriceCandidateMapper.map(candles.candleGeometry, sourceCalibration)
                 } else emptyList()
                 val reconstruction = OhlcCandidateReconstructor.reconstruct(mappedCandidates)
+                val sequenceAssessment = if (reconstruction.readyForAnalysis) {
+                    CandleSequenceAnalyzer.assess(mappedCandidates)
+                } else null
+                val trendLabel = when (sequenceAssessment?.marketTrend) {
+                    MarketTrend.UPTREND -> "ВОСХОДЯЩАЯ HH/HL"
+                    MarketTrend.DOWNTREND -> "НИСХОДЯЩАЯ LH/LL"
+                    MarketTrend.RANGE -> "ДИАПАЗОН"
+                    MarketTrend.UNCLEAR, null -> "НЕ ОПРЕДЕЛЕНА"
+                }
+                val sequenceDetails = if (sequenceAssessment != null) {
+                    " | СТРУКТУРА: $trendLabel; свингов H/L " +
+                        "${sequenceAssessment.swingHighCount}/${sequenceAssessment.swingLowCount}; " +
+                        "равномерность шага ${sequenceAssessment.spacingConsistency}%; " +
+                        sequenceAssessment.notes.joinToString("; ")
+                } else {
+                    " | СТРУКТУРА: не рассчитывается — OHLC не прошли строгую проверку"
+                }
                 val candlePriceDetails = when {
                     sourceCalibration == null ->
                         " | PRICE-MAPPED CANDLES: 0 — ценовая шкала не прошла проверку"
@@ -191,7 +208,7 @@ class ScreenCaptureService : Service() {
                     "Footprint OCR: ${ocr.summary} | чисел: ${ocr.numericTokens} | ${ocr.geometrySummary}" +
                         (if (found.isNotEmpty()) " | заголовки: ${found.joinToString()}" else "") +
                         " | ${signalText}" + barDetails +
-                        " | PRICE AXIS: ${ocr.priceAxisSummary}" + candlePriceDetails
+                        " | PRICE AXIS: ${ocr.priceAxisSummary}" + candlePriceDetails + sequenceDetails
                 )
                 notifyPreliminarySignal(signalText)
                 }
