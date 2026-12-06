@@ -41,6 +41,10 @@ data class CandleVisionResult(
 internal fun isNarrowCenteredWick(centerIsNeutral: Boolean, neutralHits: Int, radius: Int): Boolean =
     centerIsNeutral && neutralHits in 1..(radius + 1)
 
+/** A colored candle wick must stay narrow and include its center pixel. */
+internal fun isNarrowCandleWick(centerMatchesCandle: Boolean, candleColorHits: Int, radius: Int): Boolean =
+    centerMatchesCandle && candleColorHits in 1..(radius + 1)
+
 internal enum class CandlePixelColor { RED, GREEN, OTHER }
 
 /** Shared RGB thresholds keep column scanning and body-boundary detection consistent. */
@@ -268,25 +272,26 @@ object CandleVisionAnalyzer {
         chartBottom: Int
     ): Pair<Int, Int> {
         val radius = max(1, step * 2)
-        val upper = findNeutralVerticalRun(
+        val expectedColor = if (candle.greenPixels > candle.redPixels) CandlePixelColor.GREEN else CandlePixelColor.RED
+        val upper = findWickVerticalRun(
             bitmap, candle.centerX, candle.top - 1, -1,
-            radius, max(chartTop, candle.top - 80 * step), chartTop
+            radius, max(chartTop, candle.top - 80 * step), expectedColor
         )
-        val lower = findNeutralVerticalRun(
+        val lower = findWickVerticalRun(
             bitmap, candle.centerX, candle.bottom + 1, 1,
-            radius, min(chartBottom, candle.bottom + 80 * step), chartBottom
+            radius, min(chartBottom, candle.bottom + 80 * step), expectedColor
         )
         return upper to lower
     }
 
-    private fun findNeutralVerticalRun(
+    private fun findWickVerticalRun(
         bitmap: Bitmap,
         centerX: Int,
         startY: Int,
         direction: Int,
         radius: Int,
         limitY: Int,
-        chartTop: Int
+        expectedColor: CandlePixelColor
     ): Int {
         val width = bitmap.width
         val height = bitmap.height
@@ -296,7 +301,9 @@ object CandleVisionAnalyzer {
         var scanned = 0
         while (if (direction < 0) y >= limitY else y <= limitY) {
             var neutralHits = 0
+            var candleColorHits = 0
             var centerIsNeutral = false
+            var centerMatchesCandle = false
             for (dx in -radius..radius) {
                 val x = centerX + dx
                 if (x !in 1 until width || y !in 1 until height) continue
@@ -308,14 +315,21 @@ object CandleVisionAnalyzer {
                 val minChannel = min(r, min(g, b))
                 val luminance = (r + g + b) / 3
                 val neutral = maxChannel - minChannel <= 42 && luminance in 55..225
+                val pixelColor = classifyCandlePixel(r, g, b)
                 if (neutral) {
                     neutralHits++
                     if (dx == 0) centerIsNeutral = true
                 }
+                if (pixelColor == expectedColor) {
+                    candleColorHits++
+                    if (dx == 0) centerMatchesCandle = true
+                }
             }
             // A real wick should cross the candle center and remain narrow.
             // A horizontal grid line usually lights up most/all pixels in this scan band.
-            if (!isNarrowCenteredWick(centerIsNeutral, neutralHits, radius)) {
+            val coloredWick = isNarrowCandleWick(centerMatchesCandle, candleColorHits, radius)
+            val neutralWick = isNarrowCenteredWick(centerIsNeutral, neutralHits, radius)
+            if (!coloredWick && !neutralWick) {
                 // Only accept a wick that begins directly at the candle body.
                 // Do not skip gaps and accidentally attach a distant grid/axis line.
                 break
