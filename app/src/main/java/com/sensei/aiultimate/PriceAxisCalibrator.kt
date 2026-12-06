@@ -39,13 +39,23 @@ object PriceAxisCalibrator {
             .sortedBy { it.y }
         if (finiteLabels.size < 3) return null
 
-        // OCR can emit the same axis row more than once. Identical duplicates are harmless,
-        // but conflicting prices at one pixel row make the calibration ambiguous.
-        val duplicateRows = finiteLabels.groupBy { it.y }
-        if (duplicateRows.values.any { row ->
-                row.maxOf { it.price } - row.minOf { it.price } > 1e-9
+        // OCR bounding boxes for the same printed row can differ by a pixel or two.
+        // Merge near-identical rows, but reject conflicting prices rather than averaging them.
+        val rowClusters = mutableListOf<MutableList<PriceAxisLabel>>()
+        finiteLabels.forEach { label ->
+            val lastCluster = rowClusters.lastOrNull()
+            if (lastCluster != null && label.y - lastCluster.last().y <= 2f) {
+                lastCluster.add(label)
+            } else {
+                rowClusters.add(mutableListOf(label))
+            }
+        }
+        if (rowClusters.any { cluster ->
+                cluster.maxOf { it.price } - cluster.minOf { it.price } > 1e-9
             }) return null
-        val points = finiteLabels.distinctBy { it.y }
+        val points = rowClusters.map { cluster ->
+            PriceAxisLabel(cluster.map { it.y }.average().toFloat(), cluster.first().price)
+        }
         if (points.size < 3) return null
 
         val steps = points.zipWithNext { a, b -> b.price - a.price }
