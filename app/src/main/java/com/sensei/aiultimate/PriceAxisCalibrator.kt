@@ -54,7 +54,7 @@ object PriceAxisCalibrator {
                 cluster.maxOf { it.price } - cluster.minOf { it.price } > 1e-9
             }) return null
         val points = rowClusters.map { cluster ->
-            PriceAxisLabel(cluster.map { it.y }.average().toFloat(), cluster.first().price)
+            PriceAxisLabel(cluster.first().y, cluster.first().price)
         }
         if (points.size < 3) return null
 
