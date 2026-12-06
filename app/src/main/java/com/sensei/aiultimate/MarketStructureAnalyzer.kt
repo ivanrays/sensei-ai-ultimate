@@ -16,7 +16,9 @@ data class MarketStructureSnapshot(
     val lastRangeToAtr: Double,
     val bullishRejection: Boolean,
     val bearishRejection: Boolean,
-    val notes: List<String>
+    val notes: List<String>,
+    val confluenceScore: Int = 0,
+    val preliminaryBias: String = "NO TRADE"
 )
 
 data class ExpirySuggestion(
@@ -37,7 +39,8 @@ object MarketStructureAnalyzer {
             return MarketStructureSnapshot(
                 MarketTrend.UNCLEAR, emptyList(), emptyList(), null, null,
                 0.0, 0.0, false, false,
-                listOf("Недостаточно корректных OHLC-значений: нужно минимум 12 свечей")
+                listOf("Недостаточно корректных OHLC-значений: нужно минимум 12 свечей"),
+                0, "NO TRADE"
             )
         }
 
@@ -176,9 +179,53 @@ object MarketStructureAnalyzer {
             }
         }
 
+        // A compact confluence summary is a diagnostic filter, not a trade
+        // probability. Conflicting evidence, unclear structure, or abnormal range
+        // forces NO TRADE rather than manufacturing a directional bias.
+        val bullishImpulse = notes.any { it.contains("Кандидат бычьего импульса") }
+        val bearishImpulse = notes.any { it.contains("Кандидат медвежьего импульса") }
+        val bullishRetestConfirmed = notes.any { it.contains("успешный ретест сопротивления") }
+        val bearishRetestConfirmed = notes.any { it.contains("успешный ретест поддержки") }
+        val bullishFailedBreak = notes.any { it.contains("ложный пробой поддержки") }
+        val bearishFailedBreak = notes.any { it.contains("ложный пробой сопротивления") }
+
+        var callPoints = 0
+        var putPoints = 0
+        if (trend == MarketTrend.UPTREND) callPoints += 2
+        if (trend == MarketTrend.DOWNTREND) putPoints += 2
+        if (bullishImpulse) callPoints++
+        if (bearishImpulse) putPoints++
+        if (bullishRetestConfirmed) callPoints += 2
+        if (bearishRetestConfirmed) putPoints += 2
+        if (bullishRejection) callPoints++
+        if (bearishRejection) putPoints++
+        if (bullishFailedBreak) callPoints++
+        if (bearishFailedBreak) putPoints++
+
+        val abnormalRange = rangeRatio > 2.2 || rangeRatio < 0.35
+        val conflictingEvidence = callPoints > 0 && putPoints > 0 && abs(callPoints - putPoints) <= 1
+        val preliminaryBias = when {
+            trend == MarketTrend.UNCLEAR || trend == MarketTrend.RANGE -> "NO TRADE"
+            abnormalRange || conflictingEvidence -> "NO TRADE"
+            bearishFailedBreak && callPoints > 0 -> "NO TRADE"
+            bullishFailedBreak && putPoints > 0 -> "NO TRADE"
+            callPoints >= 3 && callPoints - putPoints >= 2 -> "CALL — ТОЛЬКО ПРЕДВАРИТЕЛЬНАЯ ОЦЕНКА"
+            putPoints >= 3 && putPoints - callPoints >= 2 -> "PUT — ТОЛЬКО ПРЕДВАРИТЕЛЬНАЯ ОЦЕНКА"
+            else -> "NO TRADE"
+        }
+        val confluenceScore = max(callPoints, putPoints).coerceAtMost(6)
+        notes += "Сводная оценка факторов: CALL=$callPoints, PUT=$putPoints из максимум 6; " +
+            "это баллы совпадения признаков, не вероятность выигрыша"
+        notes += if (preliminaryBias == "NO TRADE") {
+            "Фильтр ситуации: NO TRADE — недостаточно согласованных факторов или есть блокирующее условие"
+        } else {
+            "Фильтр ситуации: $preliminaryBias; это исследовательская диагностика, не команда на сделку"
+        }
+
         return MarketStructureSnapshot(
             trend, highs, lows, lows.lastOrNull(), highs.lastOrNull(),
-            atr, rangeRatio, bullishRejection, bearishRejection, notes
+            atr, rangeRatio, bullishRejection, bearishRejection, notes,
+            confluenceScore, preliminaryBias
         )
     }
 
