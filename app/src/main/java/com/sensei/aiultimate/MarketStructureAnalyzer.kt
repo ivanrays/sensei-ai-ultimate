@@ -25,8 +25,10 @@ data class ExpirySuggestion(
 )
 
 /**
- * Market-structure calculations for verified OHLC candles only.
- * This module does not read pixels or fabricate prices from a screenshot.
+ * Market-structure calculations over OHLC-shaped inputs.
+ * This module does not verify data provenance: callers must validate source data.
+ * Screen-derived provisional candles must be presented as preliminary diagnostics,
+ * never as verified market structure or a trade instruction.
  */
 object MarketStructureAnalyzer {
     fun analyze(input: List<Candle>): MarketStructureSnapshot {
@@ -35,7 +37,7 @@ object MarketStructureAnalyzer {
             return MarketStructureSnapshot(
                 MarketTrend.UNCLEAR, emptyList(), emptyList(), null, null,
                 0.0, 0.0, false, false,
-                listOf("Недостаточно проверенных OHLC: нужно минимум 12 корректных свечей")
+                listOf("Недостаточно корректных OHLC-значений: нужно минимум 12 свечей")
             )
         }
 
@@ -99,14 +101,14 @@ object MarketStructureAnalyzer {
 
     /**
      * Conservative duration hint for binary expiry research, not a prediction.
-     * Only suggests a horizon when at least 40 verified candles and a clear trend exist.
+     * Only returns a research horizon when at least 40 valid OHLC candles and a clear trend exist. The caller must verify their source.
      */
     fun suggestExpiry(input: List<Candle>, timeframeSeconds: Int): ExpirySuggestion {
         if (timeframeSeconds !in setOf(60, 180, 300, 900)) {
             return ExpirySuggestion(null, "Таймфрейм не поддерживается или не подтверждён")
         }
         if (input.size < 40 || input.takeLast(120).any { !it.isValid() }) {
-            return ExpirySuggestion(null, "Нет 40 проверенных OHLC-свечей — экспирация не рассчитывается")
+            return ExpirySuggestion(null, "Нет 40 корректных OHLC-свечей — экспирация не рассчитывается")
         }
         val structure = analyze(input)
         if (structure.trend == MarketTrend.UNCLEAR || structure.trend == MarketTrend.RANGE) {
