@@ -120,12 +120,21 @@ class ScreenCaptureService : Service() {
         fullBitmap.recycle()
 
         val result = FrameAnalyzer.inspect(frame)
+        val footprint = FootprintAnalyzer.inspect(frame)
         frame.recycle()
+        val footprintText = if (footprint.detected) {
+            "Footprint: ${footprint.bias} | покупатели ${(footprint.buyPressure * 100).toInt()}% / " +
+                "продавцы ${(footprint.sellPressure * 100).toInt()}% | " +
+                "строк ${footprint.activeRows}, дисбалансов ${footprint.imbalanceRows}"
+        } else {
+            "Footprint: не подтверждён"
+        }
         publishDiagnostic(
             "${result.message} | ${result.width}×${result.height} | " +
                 "контраст ${"%.1f".format(result.contrast)} | " +
                 "красные ${(result.redLikeRatio * 100).toInt()}% / " +
-                "зелёные ${(result.greenLikeRatio * 100).toInt()}%"
+                "зелёные ${(result.greenLikeRatio * 100).toInt()}% | " +
+                footprintText + " | " + footprint.note
         )
     }
 
