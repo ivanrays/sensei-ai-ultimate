@@ -66,6 +66,15 @@ object ChartViewportDetector {
         // Require many separate x positions across a meaningful horizontal span.
         // This rejects a lone CALL/PUT button, badge, or isolated colored widget.
         if (active.size < 8) return null
+        // A plot should contain several separated candle-like x clusters.
+        // One broad colored button or banner is a single cluster and is rejected.
+        var clusterCount = 0
+        var previousX = Int.MIN_VALUE
+        active.forEach { column ->
+            if (previousX == Int.MIN_VALUE || column.x - previousX > stride * 3) clusterCount++
+            previousX = column.x
+        }
+        if (clusterCount < 5) return null
         val xs = active.map { it.x }
         val left = percentile(xs, 0.03f)
         val right = percentile(xs, 0.97f) + stride
