@@ -157,14 +157,20 @@ class ScreenCaptureService : Service() {
                     if (ocr.deltaHeader) "Delta/CVD" else null,
                     if (ocr.volumeHeader) "Volume" else null
                 )
+                val signalText = when {
+                    ocr.liveDataPaused -> "СИГНАЛ: NO TRADE — поток данных остановлен"
+                    ocr.pairedBarSummaries.size < 3 -> "СИГНАЛ: NO TRADE — распознано меньше 3 Footprint-баров"
+                    else -> assessFootprintSignal(ocr.pairedBarSummaries)
+                }
                 val barDetails = if (ocr.liveDataPaused) {
-                    " | СИГНАЛЫ ЗАБЛОКИРОВАНЫ: LIVE DATA PAUSED"
+                    " | РАСЧЁТЫ ЗАБЛОКИРОВАНЫ: LIVE DATA PAUSED"
                 } else if (ocr.pairedBarSummaries.isNotEmpty()) {
                     " | ПАРЫ Bid/Ask: " + ocr.pairedBarSummaries.joinToString(" ; ")
                 } else ""
                 publishDiagnostic(
                     "Footprint OCR: ${ocr.summary} | чисел: ${ocr.numericTokens} | ${ocr.geometrySummary}" +
-                        (if (found.isNotEmpty()) " | заголовки: ${found.joinToString()}" else "") + barDetails
+                        (if (found.isNotEmpty()) " | заголовки: ${found.joinToString()}" else "") +
+                        " | ${signalText}" + barDetails
                 )
                 }
             } catch (_: Exception) {
@@ -174,6 +180,45 @@ class ScreenCaptureService : Service() {
             }
         }
         frame.recycle()
+    }
+
+ 
+    /**
+     * Conservative, preliminary screen-OCR signal. It is intentionally not a win-probability
+     * estimate: only parsed Bid/Ask rows are considered, and ambiguous/incomplete data abstains.
+     */
+    private fun assessFootprintSignal(summaries: List<String>): String {
+        val pattern = Regex(
+            """Bid\\s+(\\d+)\\s+\\|\\s+Ask\\s+(\\d+)\\s+\\|\\s+Delta\\s+(-?\\d+)\\s+\\|\\s+CVD видимых баров\\s+(-?\\d+).*?Ask-imb\\s+(\\d+)\\s*/\\s*Bid-imb\\s+(\\d+)"""
+        )
+        data class Bar(val bid: Long, val ask: Long, val delta: Long, val askImb: Int, val bidImb: Int)
+        val bars = summaries.mapNotNull { line ->
+            val m = pattern.find(line) ?: return@mapNotNull null
+            try {
+                Bar(m.groupValues[1].toLong(), m.groupValues[2].toLong(),
+                    m.groupValues[3].toLong(), m.groupValues[5].toInt(), m.groupValues[6].toInt())
+            } catch (_: Exception) { null }
+        }
+        if (bars.size < 3) {
+            return "СИГНАЛ: NO TRADE — не удалось надёжно разобрать минимум 3 бара Bid/Ask"
+        }
+        val positive = bars.count { it.delta > 0 }
+        val negative = bars.count { it.delta < 0 }
+        val askStacked = bars.count { it.askImb >= 3 }
+        val bidStacked = bars.count { it.bidImb >= 3 }
+        val totalDelta = bars.sumOf { it.delta }
+        val required = kotlin.math.ceil(bars.size * 0.67).toInt()
+        return when {
+            positive >= required && totalDelta > 0 && askStacked >= 2 ->
+                "СИГНАЛ: ПРЕДВАРИТЕЛЬНЫЙ CALL — положительная Delta преобладает, " +
+                    "Ask stacked imbalance найден минимум в 2 барах. Требуется подтверждение движением цены."
+            negative >= required && totalDelta < 0 && bidStacked >= 2 ->
+                "СИГНАЛ: ПРЕДВАРИТЕЛЬНЫЙ PUT — отрицательная Delta преобладает, " +
+                    "Bid stacked imbalance найден минимум в 2 барах. Требуется подтверждение движением цены."
+            else ->
+                "СИГНАЛ: NO TRADE — Delta и stacked imbalance не дают согласованного направления " +
+                    "(баров: ${bars.size}, Delta суммарно: ${totalDelta})"
+        }
     }
 
     private fun publishDiagnostic(message: String) {
