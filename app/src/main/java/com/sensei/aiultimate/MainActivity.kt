@@ -20,6 +20,7 @@ import android.graphics.Color
 class MainActivity : Activity() {
     private val captureRequest = 4101
     private lateinit var status: TextView
+    private lateinit var signalStatus: TextView
     private var receiverRegistered = false
 
     private val diagnosticsReceiver = object : BroadcastReceiver() {
@@ -27,6 +28,7 @@ class MainActivity : Activity() {
             val message = intent?.getStringExtra(ScreenCaptureService.EXTRA_DIAGNOSTIC_MESSAGE)
             if (!message.isNullOrBlank() && ::status.isInitialized) {
                 status.text = "АНАЛИЗ КАДРА: $message"
+                updateSignalCard(message)
             }
         }
     }
@@ -50,6 +52,7 @@ class MainActivity : Activity() {
         if (!saved.isNullOrBlank()) {
             val ageSeconds = ((System.currentTimeMillis() - savedAt).coerceAtLeast(0L) / 1000L)
             status.text = "ПОСЛЕДНЯЯ ДИАГНОСТИКА (${ageSeconds} сек. назад): $saved"
+            updateSignalCard(saved)
         }
     }
 
@@ -121,19 +124,26 @@ class MainActivity : Activity() {
         }
         root.addView(status, matchWrap())
 
+        signalStatus = TextView(this).apply {
+            text = "NO TRADE — ожидаю проверенные данные Footprint"
+            textSize = 19f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(16, 20, 16, 20)
+            setBackgroundColor(Color.rgb(38, 48, 65))
+        }
+        root.addView(signalStatus, matchWrap())
+
         val info = TextView(this).apply {
-            text = "ТЕКУЩИЕ ВОЗМОЖНОСТИ\n\n" +
-                "✓ Захват изображения экрана с разрешения пользователя\n" +
-                "✓ Проверка размера и контрастности кадра\n" +
-                "✓ Поиск цветовых областей Footprint\n" +
-                "✓ Предварительный поиск цветовых областей Footprint\n" +
-                "✓ OCR на устройстве: поиск заголовков Bid, Ask, Delta/CVD и Volume\n\n" +
-                "ЧТО ЕЩЁ НЕ ГОТОВО\n" +
-                "Привязка распознанных чисел к колонкам и ценовым уровням, " +
-                "затем проверка дисбалансов, поглощения и CVD.\n\n" +
-                "Важно: OCR пока только находит подписи и числовые фрагменты. " +
-                "Цветовой перевес на скриншоте не равен реальному объёму покупателей и продавцов. " +
-                "ВАЖНО: в этой версии нет готового генератора сигналов. Выбор другого приложения для захвата не означает, что оно уже анализируется как трейдер. Сейчас собираются только диагностические данные. До проверки распознавания колонок результат должен быть NO TRADE."
+            text = "ТЕКУЩАЯ ЛОГИКА СИГНАЛОВ\\n\\n" +
+                "✓ Предварительный CALL/PUT по распознанным Bid/Ask, Delta и stacked imbalance\\n" +
+                "✓ NO TRADE при недостатке баров, конфликте условий или остановке потока\\n\\n" +
+                "ОГРАНИЧЕНИЯ\\n" +
+                "Распознавание выполняется по изображению экрана и может ошибаться. " +
+                "Пока нет надёжного извлечения OHLC и подтверждения движения цены; " +
+                "поглощение не считается доказанным только по цвету ячеек. " +
+                "Сигнал предварительный, не вероятность выигрыша и не гарантия результата. " +
+                "Проверяй его на демо и не используй как единственное основание для сделки."
             textSize = 14f
             setTextColor(Color.rgb(194, 203, 220))
             setPadding(18, 18, 18, 18)
@@ -165,6 +175,26 @@ class MainActivity : Activity() {
                 status.text = "Статус: разрешение на захват не выдано"
             }
         }
+    }
+
+
+    private fun updateSignalCard(message: String) {
+        if (!::signalStatus.isInitialized) return
+        val start = message.indexOf("СИГНАЛ:")
+        if (start < 0) {
+            signalStatus.text = "NO TRADE — ожидаю проверенные данные Footprint"
+            signalStatus.setBackgroundColor(Color.rgb(38, 48, 65))
+            return
+        }
+        val end = message.indexOf(" | ", start)
+        val signal = if (end > start) message.substring(start, end) else message.substring(start)
+        signalStatus.text = signal
+        val bg = when {
+            signal.contains("CALL") -> Color.rgb(13, 92, 67)
+            signal.contains("PUT") -> Color.rgb(132, 43, 48)
+            else -> Color.rgb(38, 48, 65)
+        }
+        signalStatus.setBackgroundColor(bg)
     }
 
     private fun matchWrap() = LinearLayout.LayoutParams(
