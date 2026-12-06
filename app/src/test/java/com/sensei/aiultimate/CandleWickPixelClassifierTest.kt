@@ -6,6 +6,23 @@ import org.junit.Test
 
 class CandleWickPixelClassifierTest {
     @Test
+    fun classifiesClearlyDominantGreenOrRedCandleColor() {
+        assertTrue(dominantCandleColor(10, 20) == CandlePixelColor.GREEN)
+        assertTrue(dominantCandleColor(20, 10) == CandlePixelColor.RED)
+    }
+
+    @Test
+    fun rejectsMixedColorCandidateInsteadOfGuessingDirection() {
+        assertTrue(dominantCandleColor(100, 110) == CandlePixelColor.OTHER)
+        assertTrue(dominantCandleColor(0, 0) == CandlePixelColor.OTHER)
+    }
+
+    @Test
+    fun rejectsInvalidDominanceRatio() {
+        assertTrue(dominantCandleColor(10, 20, ratio = 1.0) == CandlePixelColor.OTHER)
+    }
+
+    @Test
     fun acceptsNarrowNeutralRunCrossingCandleCenter() {
         assertTrue(isNarrowCenteredWick(centerIsNeutral = true, neutralHits = 2, radius = 2))
     }
