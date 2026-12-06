@@ -222,10 +222,18 @@ class ScreenCaptureService : Service() {
     }
 
     private fun publishDiagnostic(message: String) {
-        getSharedPreferences("sensei_diagnostics", MODE_PRIVATE).edit()
+        val now = System.currentTimeMillis()
+        val prefs = getSharedPreferences("sensei_diagnostics", MODE_PRIVATE)
+        val edit = prefs.edit()
             .putString("latest_message", message)
-            .putLong("latest_time", System.currentTimeMillis())
-            .apply()
+            .putLong("latest_time", now)
+        // Keep the last actual OCR decision separate from ordinary frame diagnostics.
+        // This prevents a 1.2-second frame update from erasing the signal card.
+        if (message.contains("СИГНАЛ:")) {
+            edit.putString("latest_signal", message.substring(message.indexOf("СИГНАЛ:")))
+                .putLong("latest_signal_time", now)
+        }
+        edit.apply()
         sendBroadcast(Intent(ACTION_FRAME_DIAGNOSTICS).apply {
             setPackage(packageName)
             putExtra(EXTRA_DIAGNOSTIC_MESSAGE, message)
