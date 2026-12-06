@@ -390,3 +390,100 @@ object CandleVisionAnalyzer {
         val greenPixels: Int
     )
 }
+
+
+data class CandleVisualContext(
+    val ready: Boolean,
+    val direction: String,
+    val candleBalance: String,
+    val bodyDynamics: String,
+    val wickBehavior: String,
+    val explanation: String
+)
+
+/**
+ * Offline screenshot-context diagnostics. Uses only detected pixel geometry;
+ * it is deliberately not allowed to emit CALL/PUT or claim verified OHLC.
+ */
+object CandleVisualContextAnalyzer {
+    fun assess(input: List<CandlePixelGeometry>): CandleVisualContext {
+        val candles = input.sortedBy { it.centerX }.takeLast(40)
+        if (candles.size < 12) {
+            return CandleVisualContext(
+                false, "НЕ ОПРЕДЕЛЕНО", "недостаточно данных", "не рассчитана",
+                "не рассчитано",
+                "Для локального визуального контекста нужно минимум 12 распознанных свечей; найдено ${candles.size}"
+            )
+        }
+
+        val known = candles.count { it.bullishColor == true || it.bearishColor == true }
+        if (known < (candles.size * 0.8).toInt()) {
+            return CandleVisualContext(
+                false, "НЕ ОПРЕДЕЛЕНО", "много неоднозначных цветов", "не рассчитана",
+                "не рассчитано",
+                "Цвет однозначно распознан менее чем у 80% свечей; направление не оценивается"
+            )
+        }
+
+        val recent = candles.takeLast(8)
+        val bullish = recent.count { it.bullishColor == true }
+        val bearish = recent.count { it.bearishColor == true }
+        val balance = when {
+            bullish >= 6 -> "преобладают бычьи свечи ($bullish/8)"
+            bearish >= 6 -> "преобладают медвежьи свечи ($bearish/8)"
+            else -> "смешанная последовательность ($bullish зелёных / $bearish красных из 8)"
+        }
+
+        // A candle's close edge is the upper body edge for green candles and
+        // lower body edge for red candles. Screen Y grows downward.
+        val closePoints = recent.mapIndexedNotNull { index, candle ->
+            val y = when {
+                candle.bullishColor == true -> candle.bodyTopY
+                candle.bearishColor == true -> candle.bodyBottomY
+                else -> null
+            }
+            y?.let { index.toDouble() to it.toDouble() }
+        }
+        val slope = if (closePoints.size >= 6) {
+            val meanX = closePoints.map { it.first }.average()
+            val meanY = closePoints.map { it.second }.average()
+            val denominator = closePoints.sumOf { (x, _) -> (x - meanX) * (x - meanX) }
+            if (denominator <= 0.0) 0.0 else
+                closePoints.sumOf { (x, y) -> (x - meanX) * (y - meanY) } / denominator
+        } else 0.0
+        val ySpan = (recent.maxOf { it.bodyBottomY } - recent.minOf { it.bodyTopY }).coerceAtLeast(1)
+        val normalizedSlope = slope / ySpan
+        val direction = when {
+            normalizedSlope < -0.035 && bullish >= 4 -> "ПРЕДВАРИТЕЛЬНО ВВЕРХ"
+            normalizedSlope > 0.035 && bearish >= 4 -> "ПРЕДВАРИТЕЛЬНО ВНИЗ"
+            else -> "БОКОВОЕ / СМЕШАННОЕ ДВИЖЕНИЕ"
+        }
+
+        val earlierBodies = candles.dropLast(5).takeLast(5).map { it.bodyHeightPixels }.sorted()
+        val latestBodies = candles.takeLast(5).map { it.bodyHeightPixels }.sorted()
+        val earlierMedian = earlierBodies[earlierBodies.size / 2].coerceAtLeast(1)
+        val latestMedian = latestBodies[latestBodies.size / 2]
+        val bodyDynamics = when {
+            latestMedian >= earlierMedian * 1.35 -> "тела увеличиваются: возможное усиление импульса"
+            latestMedian <= earlierMedian * 0.70 -> "тела уменьшаются: возможное ослабление импульса"
+            else -> "размер тел относительно стабилен"
+        }
+
+        val upperLong = recent.count { candle ->
+            val wick = candle.upperWickTopY?.let { candle.bodyTopY - it } ?: 0
+            wick > candle.bodyHeightPixels
+        }
+        val lowerLong = recent.count { candle ->
+            val wick = candle.lowerWickBottomY?.let { it - candle.bodyBottomY } ?: 0
+            wick > candle.bodyHeightPixels
+        }
+        val wickBehavior = when {
+            upperLong >= 3 && upperLong > lowerLong -> "частые длинные верхние тени: возможное отвержение более высоких цен"
+            lowerLong >= 3 && lowerLong > upperLong -> "частые длинные нижние тени: возможное отвержение более низких цен"
+            else -> "устойчивого перевеса длинных теней не видно"
+        }
+
+        val explanation = "Локальный анализатор: ${candles.size} свечей; ${balance}; ${direction.lowercase()}; ${bodyDynamics}; ${wickBehavior}. Это визуальные признаки по пикселям, не подтверждённые рыночные OHLC."
+        return CandleVisualContext(true, direction, balance, bodyDynamics, wickBehavior, explanation)
+    }
+}
