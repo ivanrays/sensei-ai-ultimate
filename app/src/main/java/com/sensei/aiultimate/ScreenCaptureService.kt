@@ -175,7 +175,8 @@ class ScreenCaptureService : Service() {
                 publishDiagnostic(
                     "Footprint OCR: ${ocr.summary} | чисел: ${ocr.numericTokens} | ${ocr.geometrySummary}" +
                         (if (found.isNotEmpty()) " | заголовки: ${found.joinToString()}" else "") +
-                        " | ${signalText}" + barDetails
+                        " | ${signalText}" + barDetails +
+                        " | PRICE AXIS: ${ocr.priceAxisSummary}"
                 )
                 notifyPreliminarySignal(signalText)
                 }
