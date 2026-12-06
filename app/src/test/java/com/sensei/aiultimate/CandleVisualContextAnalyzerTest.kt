@@ -57,7 +57,7 @@ class CandleVisualContextAnalyzerTest {
                 index = index,
                 top = 120,
                 bullish = index % 2 == 0,
-                upperWick = if (index >= 9) 115 else null
+                upperWick = if (index >= 9) 113 else null
             )
         }
         val result = CandleVisualContextAnalyzer.assess(candles)
