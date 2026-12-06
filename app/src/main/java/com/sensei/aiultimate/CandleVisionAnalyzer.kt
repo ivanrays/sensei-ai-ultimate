@@ -41,6 +41,15 @@ data class CandleVisionResult(
 internal fun isNarrowCenteredWick(centerIsNeutral: Boolean, neutralHits: Int, radius: Int): Boolean =
     centerIsNeutral && neutralHits in 1..(radius + 1)
 
+internal enum class CandlePixelColor { RED, GREEN, OTHER }
+
+/** Shared RGB thresholds keep column scanning and body-boundary detection consistent. */
+internal fun classifyCandlePixel(r: Int, g: Int, b: Int): CandlePixelColor = when {
+    r >= 125 && r > g * 1.28 && r > b * 1.18 -> CandlePixelColor.RED
+    g >= 115 && g > r * 1.18 && g > b * 1.08 -> CandlePixelColor.GREEN
+    else -> CandlePixelColor.OTHER
+}
+
 object CandleVisionAnalyzer {
     fun inspect(bitmap: Bitmap): CandleVisionResult {
         val width = bitmap.width
@@ -70,12 +79,18 @@ object CandleVisionAnalyzer {
                 val g = (color ushr 8) and 0xff
                 val b = color and 0xff
                 if (a > 180) {
-                    val isRed = r >= 125 && r > g * 1.28 && r > b * 1.18
-                    val isGreen = g >= 115 && g > r * 1.18 && g > b * 1.08
-                    if (isRed || isGreen) {
-                        if (isRed) red++ else green++
-                        minY = min(minY, y)
-                        maxY = max(maxY, y)
+                    when (classifyCandlePixel(r, g, b)) {
+                        CandlePixelColor.RED -> {
+                            red++
+                            minY = min(minY, y)
+                            maxY = max(maxY, y)
+                        }
+                        CandlePixelColor.GREEN -> {
+                            green++
+                            minY = min(minY, y)
+                            maxY = max(maxY, y)
+                        }
+                        CandlePixelColor.OTHER -> Unit
                     }
                 }
                 y += step
@@ -225,9 +240,7 @@ object CandleVisionAnalyzer {
                 val r = (color ushr 16) and 0xff
                 val g = (color ushr 8) and 0xff
                 val b = color and 0xff
-                val red = r >= 125 && r > g * 1.28 && r > b * 1.18
-                val green = g >= 115 && g > r * 1.18 && g > b * 1.08
-                if (red || green) support++
+                if (classifyCandlePixel(r, g, b) != CandlePixelColor.OTHER) support++
             }
             if (support >= requiredSupport) {
                 if (runStart < 0 || y - previousY > step * 2) {
