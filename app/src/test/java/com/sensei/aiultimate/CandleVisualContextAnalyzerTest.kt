@@ -62,6 +62,6 @@ class CandleVisualContextAnalyzerTest {
         }
         val result = CandleVisualContextAnalyzer.assess(candles)
         assertTrue(result.ready)
-        assertTrue(result.wickBehavior.contains("верхних теней"))
+        assertTrue(result.wickBehavior.contains("верхние тени"))
     }
 }
