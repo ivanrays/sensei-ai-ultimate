@@ -21,7 +21,8 @@ data class FootprintOcrResult(
     val multiColumnRows: Int,
     val numericColumns: Int,
     val geometrySummary: String,
-    val pairedBarSummaries: List<String>
+    val pairedBarSummaries: List<String>,
+    val liveDataPaused: Boolean
 )
 
 object FootprintOcrAnalyzer {
@@ -43,6 +44,8 @@ object FootprintOcrAnalyzer {
         recognizer.process(InputImage.fromBitmap(bitmap, 0))
             .addOnSuccessListener { result ->
                 val text = result.text
+                val liveDataPaused = Regex("live\\s+data\\s+paused|reconnecting\\s+to\\s+the\\s+server|connection\\s+lost", RegexOption.IGNORE_CASE)
+                    .containsMatchIn(text)
                 val normalized = text.lowercase().replace("×", "x").replace("|", " ")
                 val bid = Regex("\\bbid\\b").containsMatchIn(normalized) ||
                     Regex("\\bb\\s*/?\\s*a\\b").containsMatchIn(normalized)
@@ -113,7 +116,7 @@ object FootprintOcrAnalyzer {
                 }
 
                 var runningCvd = 0L
-                val summaries = pairs.mapNotNull { (left, right) ->
+                val summaries = if (liveDataPaused) emptyList() else pairs.mapNotNull { (left, right) ->
                     val shared = left.cells.keys.intersect(right.cells.keys).sorted()
                     if (shared.size < 3) return@mapNotNull null
                     val bidSum = shared.sumOf { left.cells[it]?.number ?: 0L }
@@ -166,15 +169,18 @@ object FootprintOcrAnalyzer {
                     else -> "OCR пока не распознал заголовки Footprint"
                 }
                 callback(FootprintOcrResult(
-                    bid, ask, delta, volume, numeric.size, text, summary,
-                    rows.size, multiRows, ordered.size, geometry, summaries
+                    bid, ask, delta, volume, numeric.size, text,
+                    if (liveDataPaused) "Данные графика приостановлены или идёт переподключение — расчёты заблокированы" else summary,
+                    rows.size, multiRows, ordered.size,
+                    if (liveDataPaused) "LIVE DATA PAUSED: обнови соединение источника" else geometry,
+                    summaries, liveDataPaused
                 ))
             }
             .addOnFailureListener {
                 callback(FootprintOcrResult(
                     false, false, false, false, 0, "",
                     "Ошибка OCR: повторная попытка при следующем кадре",
-                    0, 0, 0, "геометрия недоступна", emptyList()
+                    0, 0, 0, "геометрия недоступна", emptyList(), false
                 ))
             }
     }
