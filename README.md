@@ -18,12 +18,13 @@ Android-first on-screen chart-analysis prototype.
   - possible wick rejection and failed-breakout descriptions;
   - possible breakout-retest diagnostics requiring a prior close beyond a confirmed swing level and a directional retest candle;
   - price-action impulse candidates based on range expansion, body size, and follow-through;
+  - a confluence summary with separate CALL/PUT factor points and a conservative NO TRADE filter;
   - conservative expiry horizon hint only when sufficient verified OHLC and a clear trend are supplied.
-- Unit tests for invalid/insufficient OHLC, expiry abstention, impulse filtering, and breakout-retest detection.
+- Unit tests for invalid/insufficient OHLC, expiry abstention, impulse filtering, breakout-retest detection, and NO TRADE abstention when structure is unclear.
 - GitHub Actions debug APK workflow.
 
 ## Important integration status
-The screen image pipeline does **not yet reconstruct verified numeric OHLC prices from chart pixels**. It now produces tentative price-mapped candle geometry candidates for diagnostics, but body open/close semantics, wick detection, candle identity, and axis-label OCR still require validation on real chart layouts. The provisional OHLC reconstructor and HH/HL/LH/LL sequence diagnostics are diagnostic only and are deliberately not connected to the live signal engine or notification path. The market-structure and expiry modules are ready to process verified OHLC input, but they are not yet fed by the screenshot recognizer. Therefore the app must not present their results as live chart signals.
+The screen image pipeline does **not yet reconstruct verified numeric OHLC prices from chart pixels**. It now produces tentative price-mapped candle geometry candidates for diagnostics, but body open/close semantics, wick detection, candle identity, and axis-label OCR still require validation on real chart layouts. The provisional OHLC reconstructor and HH/HL/LH/LL sequence diagnostics are diagnostic only and are deliberately not connected to the live signal engine or notification path. The market-structure and expiry modules are ready to process verified OHLC input, but they are not yet fed by the screenshot recognizer. The confluence score is a count of rule matches, not a probability of winning. Its preliminary bias remains diagnostic and must not be presented as a live signal. Therefore the app must not present these results as live chart signals.
 
 Footprint OCR and colored-pixel ratios are experimental visual diagnostics. They are not exchange-level order flow, true centralized forex volume, or proof of absorption. The screen OCR path is deliberately prevented from issuing directional CALL/PUT alerts until Bid/Ask mapping, data provenance, and recognition accuracy are validated.
 
