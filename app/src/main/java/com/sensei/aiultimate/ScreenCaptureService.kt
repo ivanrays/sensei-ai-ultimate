@@ -41,8 +41,6 @@ class ScreenCaptureService : Service() {
     private var lastAnalysisAt = 0L
     private var lastOcrAt = 0L
     private var ocrInFlight = false
-    private var lastAlertKey = ""
-    private var lastAlertAt = 0L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createNotificationChannel()
@@ -258,21 +256,32 @@ class ScreenCaptureService : Service() {
             signal.contains("ПРЕДВАРИТЕЛЬНЫЙ PUT") -> "PUT"
             else -> return
         }
+
+        // Persist cooldown across service restarts. A single global cooldown also prevents
+        // alternating OCR guesses (CALL/PUT/CALL) from spamming the user.
         val now = System.currentTimeMillis()
-        if (direction == lastAlertKey && now - lastAlertAt < 90_000L) return
-        lastAlertKey = direction
-        lastAlertAt = now
+        val prefs = getSharedPreferences("sensei_alerts", MODE_PRIVATE)
+        val lastAt = prefs.getLong("last_preliminary_alert_at", 0L)
+        if (lastAt > 0L && now - lastAt < 90_000L) return
+
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (!manager.areNotificationsEnabled()) {
+            publishDiagnostic(
+                "Уведомления отключены в настройках Android. " +
+                    "Предварительное давление $direction обнаружено, но оповещение не показано."
+            )
+            return
+        }
 
         if (Build.VERSION.SDK_INT >= 26) {
             val channel = NotificationChannel(
                 SIGNAL_CHANNEL_ID,
-                "SENSEI preliminary signals",
+                "SENSEI — предупреждения анализа",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
                 description = "Предварительные предупреждения по экранному Footprint OCR"
             }
-            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
-                .createNotificationChannel(channel)
+            manager.createNotificationChannel(channel)
         }
 
         val openApp = PendingIntent.getActivity(
@@ -286,13 +295,12 @@ class ScreenCaptureService : Service() {
         )
         val notification = if (Build.VERSION.SDK_INT >= 26) {
             Notification.Builder(this, SIGNAL_CHANNEL_ID)
-                .setContentTitle("SENSEI: предварительный $direction")
-                .setContentText("Footprint OCR совпал. Цена ещё не подтверждена — проверь график вручную.")
+                .setContentTitle("SENSEI: предварительное давление $direction")
+                .setContentText("Footprint OCR заметил перевес. Это ещё не сигнал на вход.")
                 .setStyle(Notification.BigTextStyle().bigText(
-                    "Предварительное направление: $direction. " +
-                        "Это оценка по распознанным экранным Bid/Ask, а не подтверждённый вход. " +
-                        "Извлечение OHLC и подтверждение движения цены ещё не выполнены. " +
-                        "Срок экспирации не рассчитывается."
+                    "Распознан предварительный перевес $direction по экранным Bid/Ask. " +
+                        "Цена не подтверждена, OHLC не извлечён, экспирация не рассчитывается. " +
+                        "Не открывай сделку только по этому уведомлению — дождись подтверждения графиком."
                 ))
                 .setSmallIcon(android.R.drawable.ic_menu_view)
                 .setContentIntent(openApp)
@@ -301,15 +309,19 @@ class ScreenCaptureService : Service() {
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
-                .setContentTitle("SENSEI: предварительный $direction")
-                .setContentText("Цена ещё не подтверждена — проверь график вручную.")
+                .setContentTitle("SENSEI: предварительное давление $direction")
+                .setContentText("Это не сигнал на вход — дождись подтверждения цены.")
                 .setSmallIcon(android.R.drawable.ic_menu_view)
                 .setContentIntent(openApp)
                 .setAutoCancel(true)
                 .build()
         }
-        (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
-            .notify(SIGNAL_NOTIFICATION_ID, notification)
+
+        manager.notify(SIGNAL_NOTIFICATION_ID, notification)
+        prefs.edit()
+            .putLong("last_preliminary_alert_at", now)
+            .putString("last_preliminary_alert_direction", direction)
+            .apply()
     }
 
     private fun buildNotification(): Notification {
