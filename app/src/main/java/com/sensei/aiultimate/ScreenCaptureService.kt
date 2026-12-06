@@ -36,6 +36,7 @@ class ScreenCaptureService : Service() {
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
     private var lastAnalysisAt = 0L
+    private var lastOcrAt = 0L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createNotificationChannel()
@@ -121,21 +122,44 @@ class ScreenCaptureService : Service() {
 
         val result = FrameAnalyzer.inspect(frame)
         val footprint = FootprintAnalyzer.inspect(frame)
-        frame.recycle()
         val footprintText = if (footprint.detected) {
-            "Footprint: ${footprint.bias} | покупатели ${(footprint.buyPressure * 100).toInt()}% / " +
-                "продавцы ${(footprint.sellPressure * 100).toInt()}% | " +
+            "Footprint: ${footprint.bias} | зелёные ${(footprint.buyPressure * 100).toInt()}% / " +
+                "красные ${(footprint.sellPressure * 100).toInt()}% | " +
                 "строк ${footprint.activeRows}, дисбалансов ${footprint.imbalanceRows}"
         } else {
-            "Footprint: не подтверждён"
+            "Footprint: визуальная структура не подтверждена"
         }
         publishDiagnostic(
             "${result.message} | ${result.width}×${result.height} | " +
                 "контраст ${"%.1f".format(result.contrast)} | " +
-                "красные ${(result.redLikeRatio * 100).toInt()}% / " +
-                "зелёные ${(result.greenLikeRatio * 100).toInt()}% | " +
                 footprintText + " | " + footprint.note
         )
+
+        val now = System.currentTimeMillis()
+        if (now - lastOcrAt >= 5000L) {
+            lastOcrAt = now
+            val scale = minOf(1f, 1600f / maxOf(frame.width, frame.height).toFloat())
+            val ocrBitmap = if (scale < 1f) {
+                Bitmap.createScaledBitmap(frame, (frame.width * scale).toInt().coerceAtLeast(1),
+                    (frame.height * scale).toInt().coerceAtLeast(1), true)
+            } else {
+                frame.copy(Bitmap.Config.ARGB_8888, false)
+            }
+            FootprintOcrAnalyzer.analyze(ocrBitmap) { ocr ->
+                ocrBitmap.recycle()
+                val found = listOfNotNull(
+                    if (ocr.bidHeader) "Bid" else null,
+                    if (ocr.askHeader) "Ask" else null,
+                    if (ocr.deltaHeader) "Delta/CVD" else null,
+                    if (ocr.volumeHeader) "Volume" else null
+                )
+                publishDiagnostic(
+                    "Footprint OCR: ${ocr.summary} | числовых фрагментов: ${ocr.numericTokens}" +
+                        if (found.isNotEmpty()) " | колонки: ${found.joinToString()}" else ""
+                )
+            }
+        }
+        frame.recycle()
     }
 
     private fun publishDiagnostic(message: String) {
