@@ -140,7 +140,9 @@ object FootprintOcrAnalyzer {
                 }
 
                 var runningCvd = 0L
-                val summaries = if (liveDataPaused) emptyList() else pairs.mapNotNull { (left, right) ->
+                // Column geometry alone cannot establish which side is Bid or Ask.
+                // Require both explicit headers before assigning direction or deriving Delta/CVD.
+                val summaries = if (liveDataPaused || !bid || !ask) emptyList() else pairs.mapNotNull { (left, right) ->
                     val shared = left.cells.keys.intersect(right.cells.keys).sorted()
                     if (shared.size < 3) return@mapNotNull null
                     val bidSum = shared.sumOf { left.cells[it]?.number ?: 0L }
@@ -185,6 +187,7 @@ object FootprintOcrAnalyzer {
                     numeric.isEmpty() -> "числовые ячейки не найдены"
                     rows.size < 3 -> "мало числовых строк"
                     summaries.isNotEmpty() -> "строк ${rows.size}, колонок ${ordered.size}; ${summaries.joinToString(" || ")}"
+                    !bid || !ask -> "строк ${rows.size}, колонок ${ordered.size}; Delta/CVD заблокированы: не распознаны оба заголовка Bid и Ask"
                     else -> "строк ${rows.size}, колонок ${ordered.size}; пары Bid/Ask не подтверждены"
                 }
                 val summary = when {
