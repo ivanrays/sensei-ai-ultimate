@@ -99,8 +99,11 @@ object CandleVisionAnalyzer {
             val span = group.last().x - group.first().x + step
             val red = group.sumOf { it.red }
             val green = group.sumOf { it.green }
-            val bodyTop = group.minOf { it.minY }
-            val bodyBottom = group.maxOf { it.maxY }
+            // Separate the broad candle body from narrow colored wick pixels.
+            // A body row must contain color across a meaningful fraction of the candle width.
+            val bodyBounds = detectBodyBounds(bitmap, group, step, top, bottom)
+            val bodyTop = bodyBounds?.first ?: return@mapNotNull null
+            val bodyBottom = bodyBounds.second
             val bodyHeight = bodyBottom - bodyTop + 1
             val maxAllowedWidth = max(step * 14, width / 28)
             if (span < step * 2 || span > maxAllowedWidth ||
@@ -197,6 +200,48 @@ object CandleVisionAnalyzer {
             wickConfidence = wickConfidence,
             candleGeometry = candleGeometry
         )
+    }
+
+    private fun detectBodyBounds(
+        bitmap: Bitmap,
+        group: List<Column>,
+        step: Int,
+        chartTop: Int,
+        chartBottom: Int
+    ): Pair<Int, Int>? {
+        if (group.size < 2) return null
+        val requiredSupport = max(2, kotlin.math.ceil(group.size * 0.35).toInt())
+        val runs = mutableListOf<Pair<Int, Int>>()
+        var runStart = -1
+        var previousY = -1
+        var y = chartTop
+        while (y < chartBottom) {
+            var support = 0
+            group.forEach { column ->
+                val color = bitmap.getPixel(column.x, y)
+                val r = (color ushr 16) and 0xff
+                val g = (color ushr 8) and 0xff
+                val b = color and 0xff
+                val red = r >= 125 && r > g * 1.28 && r > b * 1.18
+                val green = g >= 115 && g > r * 1.18 && g > b * 1.08
+                if (red || green) support++
+            }
+            if (support >= requiredSupport) {
+                if (runStart < 0 || y - previousY > step * 2) {
+                    if (runStart >= 0) runs += runStart to previousY
+                    runStart = y
+                }
+                previousY = y
+            } else if (runStart >= 0 && y - previousY > step * 2) {
+                runs += runStart to previousY
+                runStart = -1
+                previousY = -1
+            }
+            y += step
+        }
+        if (runStart >= 0) runs += runStart to previousY
+        val best = runs.maxByOrNull { it.second - it.first } ?: return null
+        return best.takeIf { it.second - it.first >= step * 2 }
     }
 
     private fun measureWicks(
