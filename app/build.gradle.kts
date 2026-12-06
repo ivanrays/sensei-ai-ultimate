@@ -3,6 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+dependencies {
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+}
+
 android {
     namespace = "com.sensei.aiultimate"
     compileSdk = 35
