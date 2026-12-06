@@ -41,8 +41,8 @@ class CandleSequenceAnalyzerTest {
     }
     @Test
     fun recognizesHigherHighsAndHigherLowsFromAValidatedRisingSequence() {
-        val closes = listOf(10.0, 12.0, 11.0, 13.0, 12.0, 14.0, 13.0, 15.0,
-            14.0, 16.0, 15.0, 17.0, 16.0, 18.0, 17.0, 19.0, 18.0)
+        val closes = listOf(10.0, 11.0, 13.0, 12.0, 11.0, 14.0, 13.0, 12.0,
+            15.0, 14.0, 13.0, 16.0, 15.0, 14.0, 17.0, 16.0, 15.0, 18.0, 17.0, 16.0)
         val sequence = closes.mapIndexed { index, close ->
             candidate((index + 1) * 10).copy(
                 bodyTopPrice = close,
