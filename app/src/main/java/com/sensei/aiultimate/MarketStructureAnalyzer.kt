@@ -106,6 +106,41 @@ object MarketStructureAnalyzer {
             notes += "Возможный ложный пробой поддержки: цена вышла ниже уровня тенью, но закрылась обратно выше; требуется подтверждение следующими свечами"
         }
 
+        // Retest diagnostics: require a prior candle to close beyond a confirmed
+        // swing level, then a later candle to revisit the level and close back
+        // on the breakout side. The current last candle must be that retest.
+        val retestTolerance = (atr * 0.15).coerceAtLeast(0.0)
+        if (atr > 0.0 && resistance != null) {
+            val breakoutIndex = (2 until candles.lastIndex).lastOrNull { index ->
+                candles[index].close > resistance &&
+                    candles[index - 1].close <= resistance
+            }
+            if (breakoutIndex != null && candles.lastIndex > breakoutIndex) {
+                val retest = candles.last()
+                if (retest.low <= resistance + retestTolerance &&
+                    retest.low >= resistance - retestTolerance &&
+                    retest.close > resistance
+                ) {
+                    notes += "Возможный успешный ретест сопротивления: пробой закрытием выше уровня, возврат к уровню и закрытие снова выше; нужно наблюдать дальнейшее удержание"
+                }
+            }
+        }
+        if (atr > 0.0 && support != null) {
+            val breakdownIndex = (2 until candles.lastIndex).lastOrNull { index ->
+                candles[index].close < support &&
+                    candles[index - 1].close >= support
+            }
+            if (breakdownIndex != null && candles.lastIndex > breakdownIndex) {
+                val retest = candles.last()
+                if (retest.high >= support - retestTolerance &&
+                    retest.high <= support + retestTolerance &&
+                    retest.close < support
+                ) {
+                    notes += "Возможный успешный ретест поддержки снизу: пробой закрытием ниже уровня, возврат к уровню и закрытие снова ниже; нужно наблюдать дальнейшее удержание"
+                }
+            }
+        }
+
         if (rangeRatio > 2.2) notes += "Последний диапазон необычно велик относительно ATR"
         if (rangeRatio < 0.35) notes += "Последний диапазон очень мал относительно ATR"
 
