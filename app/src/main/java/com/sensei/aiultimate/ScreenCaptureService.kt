@@ -172,6 +172,10 @@ class ScreenCaptureService : Service() {
     }
 
     private fun publishDiagnostic(message: String) {
+        getSharedPreferences("sensei_diagnostics", MODE_PRIVATE).edit()
+            .putString("latest_message", message)
+            .putLong("latest_time", System.currentTimeMillis())
+            .apply()
         sendBroadcast(Intent(ACTION_FRAME_DIAGNOSTICS).apply {
             setPackage(packageName)
             putExtra(EXTRA_DIAGNOSTIC_MESSAGE, message)
