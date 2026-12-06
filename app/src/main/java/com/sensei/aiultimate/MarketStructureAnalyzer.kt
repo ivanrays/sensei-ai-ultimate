@@ -43,6 +43,8 @@ object MarketStructureAnalyzer {
 
         val highs = mutableListOf<Double>()
         val lows = mutableListOf<Double>()
+        val confirmedHighs = mutableListOf<Pair<Int, Double>>()
+        val confirmedLows = mutableListOf<Pair<Int, Double>>()
         for (i in 2 until candles.lastIndex - 1) {
             val c = candles[i]
             if (c.high > candles[i - 1].high && c.high > candles[i - 2].high &&
@@ -106,38 +108,36 @@ object MarketStructureAnalyzer {
             notes += "Возможный ложный пробой поддержки: цена вышла ниже уровня тенью, но закрылась обратно выше; требуется подтверждение следующими свечами"
         }
 
-        // Retest diagnostics: require a prior candle to close beyond a confirmed
-        // swing level, then a later candle to revisit the level and close back
-        // on the breakout side. The current last candle must be that retest.
+        // Retest diagnostics use confirmed swing levels that existed before
+        // the breakout. A later breakout candle must not redefine its own level.
         val retestTolerance = (atr * 0.15).coerceAtLeast(0.0)
-        if (atr > 0.0 && resistance != null) {
-            val breakoutIndex = (2 until candles.lastIndex).lastOrNull { index ->
-                candles[index].close > resistance &&
-                    candles[index - 1].close <= resistance
-            }
-            if (breakoutIndex != null && candles.lastIndex > breakoutIndex) {
-                val retest = candles.last()
-                if (retest.low <= resistance + retestTolerance &&
-                    retest.low >= resistance - retestTolerance &&
-                    retest.close > resistance
-                ) {
-                    notes += "Возможный успешный ретест сопротивления: пробой закрытием выше уровня, возврат к уровню и закрытие снова выше; нужно наблюдать дальнейшее удержание"
+        if (atr > 0.0) {
+            val bullishRetest = confirmedHighs.asReversed().any { (swingIndex, level) ->
+                val breakoutIndex = (swingIndex + 3 until candles.lastIndex).lastOrNull { index ->
+                    candles[index].close > level &&
+                        candles[index - 1].close <= level
                 }
+                breakoutIndex != null && candles.lastIndex > breakoutIndex &&
+                    last.low <= level + retestTolerance &&
+                    last.low >= level - retestTolerance &&
+                    last.close > level
             }
-        }
-        if (atr > 0.0 && support != null) {
-            val breakdownIndex = (2 until candles.lastIndex).lastOrNull { index ->
-                candles[index].close < support &&
-                    candles[index - 1].close >= support
+            if (bullishRetest) {
+                notes += "Возможный успешный ретест сопротивления: пробой закрытием выше ранее подтверждённого уровня, возврат к уровню и закрытие снова выше; нужно наблюдать дальнейшее удержание"
             }
-            if (breakdownIndex != null && candles.lastIndex > breakdownIndex) {
-                val retest = candles.last()
-                if (retest.high >= support - retestTolerance &&
-                    retest.high <= support + retestTolerance &&
-                    retest.close < support
-                ) {
-                    notes += "Возможный успешный ретест поддержки снизу: пробой закрытием ниже уровня, возврат к уровню и закрытие снова ниже; нужно наблюдать дальнейшее удержание"
+
+            val bearishRetest = confirmedLows.asReversed().any { (swingIndex, level) ->
+                val breakdownIndex = (swingIndex + 3 until candles.lastIndex).lastOrNull { index ->
+                    candles[index].close < level &&
+                        candles[index - 1].close >= level
                 }
+                breakdownIndex != null && candles.lastIndex > breakdownIndex &&
+                    last.high >= level - retestTolerance &&
+                    last.high <= level + retestTolerance &&
+                    last.close < level
+            }
+            if (bearishRetest) {
+                notes += "Возможный успешный ретест поддержки снизу: пробой закрытием ниже ранее подтверждённого уровня, возврат к уровню и закрытие снова ниже; нужно наблюдать дальнейшее удержание"
             }
         }
 
