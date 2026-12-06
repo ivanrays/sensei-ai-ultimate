@@ -15,6 +15,16 @@ data class PriceAxisCalibration(
     val maxResidual: Double
 ) {
     fun priceAt(y: Float): Double = priceAtYZero + pricePerPixel * y
+
+    /** Convert calibration coordinates from a uniformly scaled OCR bitmap to source pixels. */
+    fun toSourceCoordinates(scale: Float): PriceAxisCalibration? {
+        if (!scale.isFinite() || scale <= 0f) return null
+        return copy(
+            pricePerPixel = pricePerPixel * scale,
+            topY = topY / scale,
+            bottomY = bottomY / scale
+        )
+    }
 }
 
 object PriceAxisCalibrator {
