@@ -128,11 +128,12 @@ class ScreenCaptureService : Service() {
         val candles = CandleVisionAnalyzer.inspect(frame)
         val footprint = FootprintAnalyzer.inspect(frame)
         val footprintText = if (footprint.detected) {
-            "Footprint: ${footprint.bias} | зелёные ${(footprint.buyPressure * 100).toInt()}% / " +
+            "ЦВЕТОВАЯ СТРУКТУРА (не Bid/Ask): зелёные ${(footprint.buyPressure * 100).toInt()}% / " +
                 "красные ${(footprint.sellPressure * 100).toInt()}% | " +
-                "строк ${footprint.activeRows}, дисбалансов ${footprint.imbalanceRows}"
+                "активных строк ${footprint.activeRows}, цветовых перекосов ${footprint.imbalanceRows}; " +
+                "это не давление покупателей/продавцов и не Delta"
         } else {
-            "Footprint: визуальная структура не подтверждена"
+            "Цветовая структура: панель Footprint не подтверждена"
         }
         publishDiagnostic(
             "${result.message} | ${result.width}×${result.height} | " +
