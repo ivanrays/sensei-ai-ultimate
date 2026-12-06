@@ -45,11 +45,24 @@ class ScreenCaptureService : Service() {
     @Volatile private var analysisRequested = false
     private var lastOcrAt = 0L
     private var ocrInFlight = false
+    private var floatingControl: FloatingControl? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_ANALYZE_NOW) {
-            analysisRequested = true
-            publishDiagnostic("Запрос принят — анализирую следующий кадр экрана")
+            if (projection == null || imageReader == null) {
+                publishDiagnostic("Захват не активен. Открой SENSEI и заново подключи захват экрана.")
+            } else {
+                analysisRequested = true
+                floatingControl?.setReady("SENSEI  •  ЖДУ КАДР…")
+                publishDiagnostic("Команда получена. Жду новый кадр Pocket Option…")
+                Handler(Looper.getMainLooper()).postDelayed({
+                    if (analysisRequested) {
+                        analysisRequested = false
+                        floatingControl?.setReady()
+                        publishDiagnostic("Кадр не поступил. Проверь, что Pocket Option открыт и захват активен.")
+                    }
+                }, 8000L)
+            }
             return START_NOT_STICKY
         }
         createNotificationChannel()
@@ -100,6 +113,7 @@ class ScreenCaptureService : Service() {
                     if (analysisRequested) {
                         analysisRequested = false
                         analyzeImage(image)
+                        Handler(Looper.getMainLooper()).post { floatingControl?.setReady() }
                     }
                 } catch (_: Exception) {
                     publishDiagnostic("Не удалось прочитать кадр. Перезапусти захват экрана.")
@@ -118,6 +132,14 @@ class ScreenCaptureService : Service() {
                 null,
                 workerHandler
             )
+            if (Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(this)) {
+                floatingControl = FloatingControl(this) {
+                    startService(Intent(this, ScreenCaptureService::class.java).setAction(ACTION_ANALYZE_NOW))
+                }.also { it.show() }
+                publishDiagnostic("Захват активен. Плавающая кнопка SENSEI добавлена поверх приложений.")
+            } else {
+                publishDiagnostic("Нет разрешения «Поверх других окон». Вернись в SENSEI и выдай разрешение.")
+            }
         } catch (_: Exception) {
             publishDiagnostic("Ошибка запуска захвата экрана")
             releaseCapture()
@@ -369,13 +391,20 @@ class ScreenCaptureService : Service() {
                 .addAction(
                     android.R.drawable.ic_menu_search,
                     "АНАЛИЗИРОВАТЬ",
-                    PendingIntent.getService(
-                        this,
-                        733,
-                        Intent(this, ScreenCaptureService::class.java).setAction(ACTION_ANALYZE_NOW),
-                        PendingIntent.FLAG_UPDATE_CURRENT or
-                            (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
-                    )
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        PendingIntent.getForegroundService(
+                            this, 733,
+                            Intent(this, ScreenCaptureService::class.java).setAction(ACTION_ANALYZE_NOW),
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                    } else {
+                        PendingIntent.getService(
+                            this, 733,
+                            Intent(this, ScreenCaptureService::class.java).setAction(ACTION_ANALYZE_NOW),
+                            PendingIntent.FLAG_UPDATE_CURRENT or
+                                (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
+                        )
+                    }
                 )
                 .setOngoing(true)
                 .build()
@@ -402,6 +431,8 @@ class ScreenCaptureService : Service() {
     }
 
     private fun releaseCapture() {
+        floatingControl?.remove()
+        floatingControl = null
         virtualDisplay?.release()
         virtualDisplay = null
         imageReader?.close()
