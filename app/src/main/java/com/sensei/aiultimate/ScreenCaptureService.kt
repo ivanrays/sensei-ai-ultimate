@@ -189,7 +189,7 @@ class ScreenCaptureService : Service() {
      */
     private fun assessFootprintSignal(summaries: List<String>): String {
         val pattern = Regex(
-            """Bid\\s+(\\d+)\\s+\\|\\s+Ask\\s+(\\d+)\\s+\\|\\s+Delta\\s+(-?\\d+)\\s+\\|\\s+CVD видимых баров\\s+(-?\\d+).*?Ask-imb\\s+(\\d+)\\s*/\\s*Bid-imb\\s+(\\d+)"""
+            """Bid\s+(\d+)\s+\|\s+Ask\s+(\d+)\s+\|\s+Delta\s+(-?\d+)\s+\|\s+CVD видимых баров\s+(-?\d+).*?Ask-imb\s+(\d+)\s*/\s*Bid-imb\s+(\d+)"""
         )
         data class Bar(val bid: Long, val ask: Long, val delta: Long, val askImb: Int, val bidImb: Int)
         val bars = summaries.mapNotNull { line ->
