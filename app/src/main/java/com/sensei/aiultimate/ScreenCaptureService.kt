@@ -154,8 +154,8 @@ class ScreenCaptureService : Service() {
                     if (ocr.volumeHeader) "Volume" else null
                 )
                 publishDiagnostic(
-                    "Footprint OCR: ${ocr.summary} | числовых фрагментов: ${ocr.numericTokens}" +
-                        if (found.isNotEmpty()) " | колонки: ${found.joinToString()}" else ""
+                    "Footprint OCR: ${ocr.summary} | чисел: ${ocr.numericTokens} | ${ocr.geometrySummary}" +
+                        if (found.isNotEmpty()) " | заголовки: ${found.joinToString()}" else ""
                 )
             }
         }
