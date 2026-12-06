@@ -122,6 +122,7 @@ class ScreenCaptureService : Service() {
         fullBitmap.recycle()
 
         val result = FrameAnalyzer.inspect(frame)
+        val candles = CandleVisionAnalyzer.inspect(frame)
         val footprint = FootprintAnalyzer.inspect(frame)
         val footprintText = if (footprint.detected) {
             "Footprint: ${footprint.bias} | зелёные ${(footprint.buyPressure * 100).toInt()}% / " +
@@ -133,6 +134,7 @@ class ScreenCaptureService : Service() {
         publishDiagnostic(
             "${result.message} | ${result.width}×${result.height} | " +
                 "контраст ${"%.1f".format(result.contrast)} | " +
+                "Свечи: " + candles.message + " | " +
                 footprintText + " | " + footprint.note
         )
 
