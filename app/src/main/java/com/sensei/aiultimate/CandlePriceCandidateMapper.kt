@@ -22,6 +22,19 @@ object CandlePriceCandidateMapper {
         calibration: PriceAxisCalibration
     ): List<CandlePriceCandidate> {
         if (geometry.isEmpty()) return emptyList()
+        // The mapper is also a public boundary: never trust a calibration object merely
+        // because it was constructed. Only use finite, ordered, multi-label calibrations.
+        if (!calibration.pricePerPixel.isFinite() ||
+            calibration.pricePerPixel == 0.0 ||
+            !calibration.priceAtYZero.isFinite() ||
+            !calibration.topY.isFinite() ||
+            !calibration.bottomY.isFinite() ||
+            calibration.topY < 0f ||
+            calibration.bottomY <= calibration.topY ||
+            calibration.labelCount < 3 ||
+            !calibration.maxResidual.isFinite() ||
+            calibration.maxResidual < 0.0
+        ) return emptyList()
         return geometry.mapNotNull { candle ->
             // Reject malformed pixel geometry before converting it into prices.
             if (candle.centerX < 0 ||
