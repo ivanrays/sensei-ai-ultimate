@@ -315,13 +315,13 @@ object CandleVisionAnalyzer {
             }
             // A real wick should cross the candle center and remain narrow.
             // A horizontal grid line usually lights up most/all pixels in this scan band.
-            if (isNarrowCenteredWick(centerIsNeutral, neutralHits, radius)) {
-                run++
-                bestRun = max(bestRun, run)
-            } else {
-                if (run >= 2) break
-                run = 0
+            if (!isNarrowCenteredWick(centerIsNeutral, neutralHits, radius)) {
+                // Only accept a wick that begins directly at the candle body.
+                // Do not skip gaps and accidentally attach a distant grid/axis line.
+                break
             }
+            run++
+            bestRun = max(bestRun, run)
             y += direction
             scanned++
             if (scanned > 1000) break
