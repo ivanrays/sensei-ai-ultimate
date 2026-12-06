@@ -179,9 +179,8 @@ class ScreenCaptureService : Service() {
                 // disabled until a validated feed/parser is available; retain diagnostics.
                 val signalText = when {
                     ocr.liveDataPaused -> "СИГНАЛ: NO TRADE — поток данных остановлен"
-                    ocr.pairedBarSummaries.size < 3 -> "СИГНАЛ: NO TRADE — распознано меньше 3 Footprint-баров"
-                    else -> "СИГНАЛ: NO TRADE — Footprint OCR пока диагностический; " +
-                        "направление Bid/Ask и источник объёма не подтверждены"
+                    else -> "СИГНАЛ: NO TRADE — экранное распознавание пока диагностическое; " +
+                        "OHLC и рыночное направление не подтверждены"
                 }
                 val barDetails = if (ocr.liveDataPaused) {
                     " | РАСЧЁТЫ ЗАБЛОКИРОВАНЫ: LIVE DATA PAUSED"
