@@ -51,6 +51,28 @@ class CandlePriceCandidateMapperTest {
     }
 
     @Test
+    fun rejectsCalibrationWithInsufficientLabels() {
+        val invalid = calibration.copy(labelCount = 2)
+        val geometry = CandlePixelGeometry(
+            centerX = 220, bodyTopY = 220, bodyBottomY = 260,
+            upperWickTopY = 200, lowerWickBottomY = 280,
+            bullishColor = true, bearishColor = null, bodyHeightPixels = 41
+        )
+        assertTrue(CandlePriceCandidateMapper.map(listOf(geometry), invalid).isEmpty())
+    }
+
+    @Test
+    fun rejectsNonFiniteCalibration() {
+        val invalid = calibration.copy(pricePerPixel = Double.NaN)
+        val geometry = CandlePixelGeometry(
+            centerX = 220, bodyTopY = 220, bodyBottomY = 260,
+            upperWickTopY = 200, lowerWickBottomY = 280,
+            bullishColor = true, bearishColor = null, bodyHeightPixels = 41
+        )
+        assertTrue(CandlePriceCandidateMapper.map(listOf(geometry), invalid).isEmpty())
+    }
+
+    @Test
     fun rejectsMalformedBodyGeometry() {
         val geometry = CandlePixelGeometry(
             centerX = 220,
