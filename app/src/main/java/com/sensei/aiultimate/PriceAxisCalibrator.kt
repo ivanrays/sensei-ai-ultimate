@@ -35,8 +35,17 @@ object PriceAxisCalibrator {
      */
     fun calibrate(labels: List<PriceAxisLabel>, maxResidualFraction: Double = 0.08): PriceAxisCalibration? {
         if (labels.size < 3 || maxResidualFraction !in 0.0..0.25) return null
-        val points = labels.filter { it.y.isFinite() && it.price.isFinite() }
-            .distinctBy { it.y }.sortedBy { it.y }
+        val finiteLabels = labels.filter { it.y.isFinite() && it.price.isFinite() }
+            .sortedBy { it.y }
+        if (finiteLabels.size < 3) return null
+
+        // OCR can emit the same axis row more than once. Identical duplicates are harmless,
+        // but conflicting prices at one pixel row make the calibration ambiguous.
+        val duplicateRows = finiteLabels.groupBy { it.y }
+        if (duplicateRows.values.any { row ->
+                row.maxOf { it.price } - row.minOf { it.price } > 1e-9
+            }) return null
+        val points = finiteLabels.distinctBy { it.y }
         if (points.size < 3) return null
 
         val steps = points.zipWithNext { a, b -> b.price - a.price }
