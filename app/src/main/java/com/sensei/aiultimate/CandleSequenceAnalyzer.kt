@@ -13,14 +13,15 @@ data class CandleSequenceAssessment(
 )
 
 /**
- * Validates the horizontal sequence before using provisional OHLC in market-structure
- * diagnostics. It never produces CALL/PUT and never connects to notification delivery.
+ * Validates a pixel-derived candle-candidate sequence before preliminary market-structure
+ * diagnostics. These values are not exchange-verified OHLC. It never produces CALL/PUT
+ * and never connects to notification delivery.
  */
 object CandleSequenceAnalyzer {
     fun assess(candidates: List<CandlePriceCandidate>): CandleSequenceAssessment {
         val ordered = candidates.sortedBy { it.centerX }
         if (ordered.size < 12) {
-            return rejected(ordered.size, "Для структуры HH/HL или LH/LL нужно минимум 12 свечей")
+            return rejected(ordered.size, "Для предварительной экранной структуры HH/HL или LH/LL нужно минимум 12 кандидатов")
         }
         val gaps = ordered.zipWithNext { a, b -> b.centerX - a.centerX }
         if (gaps.any { it <= 0 }) {
@@ -52,7 +53,7 @@ object CandleSequenceAnalyzer {
             return CandleSequenceAssessment(
                 false, ordered.size, consistency, structure.trend,
                 structure.swingHighs.size, structure.swingLows.size,
-                structure.notes + "Недостаточно подтверждённых свингов для определения структуры"
+                structure.notes + "Недостаточно подтверждённых свингов для предварительной экранной диагностики"
             )
         }
         return CandleSequenceAssessment(
