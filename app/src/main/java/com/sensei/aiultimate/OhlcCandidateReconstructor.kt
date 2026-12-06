@@ -51,7 +51,7 @@ object OhlcCandidateReconstructor {
         }
 
         val rejected = candidates.size - candles.size
-        val minimumAccepted = maxOf(5, (candidates.size * 0.8).toInt())
+        val minimumAccepted = maxOf(5, kotlin.math.ceil(candidates.size * 0.8).toInt())
         val ready = candles.size >= minimumAccepted
         return OhlcReconstructionResult(
             candles = if (ready) candles else emptyList(),
