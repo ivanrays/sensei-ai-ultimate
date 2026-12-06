@@ -23,8 +23,21 @@ object CandlePriceCandidateMapper {
     ): List<CandlePriceCandidate> {
         if (geometry.isEmpty()) return emptyList()
         return geometry.mapNotNull { candle ->
-            val top = candle.upperWickTopY ?: candle.bodyTopY
-            val bottom = candle.lowerWickBottomY ?: candle.bodyBottomY
+            // Reject malformed pixel geometry before converting it into prices.
+            if (candle.centerX < 0 ||
+                candle.bodyTopY < 0 ||
+                candle.bodyBottomY <= candle.bodyTopY ||
+                candle.bodyHeightPixels <= 0 ||
+                candle.bodyBottomY - candle.bodyTopY + 1 != candle.bodyHeightPixels ||
+                (candle.bullishColor == true && candle.bearishColor == true)
+            ) return@mapNotNull null
+            val upperWick = candle.upperWickTopY
+            val lowerWick = candle.lowerWickBottomY
+            if ((upperWick != null && upperWick >= candle.bodyTopY) ||
+                (lowerWick != null && lowerWick <= candle.bodyBottomY)
+            ) return@mapNotNull null
+            val top = upperWick ?: candle.bodyTopY
+            val bottom = lowerWick ?: candle.bodyBottomY
 
             // Do not extrapolate beyond the calibrated visible price-axis labels.
             if (top < calibration.topY || bottom > calibration.bottomY ||
