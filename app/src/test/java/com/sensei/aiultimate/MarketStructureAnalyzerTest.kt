@@ -67,4 +67,31 @@ class MarketStructureAnalyzerTest {
         assertFalse(result.notes.any { it.contains("Кандидат бычьего импульса") })
     }
 
+
+    @Test
+    fun detectsPossibleBullishRetestAfterCloseBreakout() {
+        val highs = listOf(
+            1.005, 1.006, 1.007, 1.006, 1.010, 1.006, 1.005,
+            1.006, 1.007, 1.015, 1.014, 1.013, 1.013
+        )
+        val candles = highs.mapIndexed { index, high ->
+            val open = when (index) {
+                9 -> 1.006
+                12 -> 1.011
+                else -> 1.004
+            }
+            val close = when (index) {
+                9 -> 1.012
+                12 -> 1.012
+                else -> 1.005
+            }
+            val low = if (index == 12) 1.0098 else minOf(open, close) - 0.001
+            Candle(open, high, low, close)
+        }
+
+        val result = MarketStructureAnalyzer.analyze(candles)
+        assertTrue(result.notes.any { it.contains("Возможный успешный ретест сопротивления") })
+    }
+
+
 }
