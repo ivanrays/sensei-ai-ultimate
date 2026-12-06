@@ -11,19 +11,21 @@ Android-first on-screen chart-analysis prototype.
 - A conservative provisional OHLC candidate reconstructor that requires an unambiguous candle color, both detected wick endpoints, valid price bounds, unique candle positions, and at least 80% accepted candidates (minimum five).
 - A candle-sequence validator that checks at least 12 ordered candidates and horizontal spacing consistency before showing HH/HL, LH/LL, range, or unclear market-structure diagnostics.
 - Footprint OCR prototype for visible Bid/Ask-style columns; OCR pairing remains heuristic and source-dependent.
-- Conservative preliminary order-flow pressure assessment with notification cooldown.
+- Footprint OCR shown as visual diagnostics only; unvalidated Bid/Ask interpretation does not generate CALL/PUT alerts.
 - OHLC rule engine and a separate market-structure module for verified candle data:
   - swing highs/lows and HH/HL or LH/LL structure;
   - ATR-relative range checks;
-  - possible wick rejection descriptions;
+  - possible wick rejection and failed-breakout descriptions;
+  - possible breakout-retest diagnostics requiring a prior close beyond a confirmed swing level and a directional retest candle;
+  - price-action impulse candidates based on range expansion, body size, and follow-through;
   - conservative expiry horizon hint only when sufficient verified OHLC and a clear trend are supplied.
-- Unit tests for invalid/insufficient OHLC and expiry abstention.
+- Unit tests for invalid/insufficient OHLC, expiry abstention, impulse filtering, and breakout-retest detection.
 - GitHub Actions debug APK workflow.
 
 ## Important integration status
 The screen image pipeline does **not yet reconstruct verified numeric OHLC prices from chart pixels**. It now produces tentative price-mapped candle geometry candidates for diagnostics, but body open/close semantics, wick detection, candle identity, and axis-label OCR still require validation on real chart layouts. The provisional OHLC reconstructor and HH/HL/LH/LL sequence diagnostics are diagnostic only and are deliberately not connected to the live signal engine or notification path. The market-structure and expiry modules are ready to process verified OHLC input, but they are not yet fed by the screenshot recognizer. Therefore the app must not present their results as live chart signals.
 
-Footprint OCR is an experimental visual estimate. It is not exchange-level order flow, true centralized forex volume, or proof of absorption. Preliminary CALL/PUT wording based on OCR imbalance is only a pressure observation and is not an entry instruction.
+Footprint OCR and colored-pixel ratios are experimental visual diagnostics. They are not exchange-level order flow, true centralized forex volume, or proof of absorption. The screen OCR path is deliberately prevented from issuing directional CALL/PUT alerts until Bid/Ask mapping, data provenance, and recognition accuracy are validated.
 
 ## Validation
 Run `./gradlew testDebugUnitTest` and `./gradlew assembleDebug`, or use the **Build Android APK** GitHub Actions workflow. The APK artifact is named `sensei-ai-ultimate-debug`.
