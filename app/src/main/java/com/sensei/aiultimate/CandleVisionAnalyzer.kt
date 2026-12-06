@@ -5,6 +5,17 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
+data class CandlePixelGeometry(
+    val centerX: Int,
+    val bodyTopY: Int,
+    val bodyBottomY: Int,
+    val upperWickTopY: Int?,
+    val lowerWickBottomY: Int?,
+    val bullishColor: Boolean?,
+    val bearishColor: Boolean?,
+    val bodyHeightPixels: Int
+)
+
 data class CandleVisionResult(
     val detected: Int,
     val bullish: Int,
@@ -19,7 +30,8 @@ data class CandleVisionResult(
     val candlesWithLowerWick: Int = 0,
     val medianUpperWickHeight: Int = 0,
     val medianLowerWickHeight: Int = 0,
-    val wickConfidence: Int = 0
+    val wickConfidence: Int = 0,
+    val candleGeometry: List<CandlePixelGeometry> = emptyList()
 )
 
 /**
@@ -137,6 +149,23 @@ object CandleVisionAnalyzer {
         val wickConfidence = if (candidates.size == 0) 0
             else (100f * wickDetected / (candidates.size * 2)).toInt().coerceIn(0, 100)
 
+        // Preserve per-candidate pixel coordinates for later price-axis mapping.
+        // These are candidate boundaries, not verified open/high/low/close values.
+        val candleGeometry = candidates.mapIndexed { index, candidate ->
+            val upperLength = wickMeasures[index].first
+            val lowerLength = wickMeasures[index].second
+            CandlePixelGeometry(
+                centerX = candidate.centerX,
+                bodyTopY = candidate.top,
+                bodyBottomY = candidate.bottom,
+                upperWickTopY = if (upperLength > 0) candidate.top - upperLength else null,
+                lowerWickBottomY = if (lowerLength > 0) candidate.bottom + lowerLength else null,
+                bullishColor = (candidate.greenPixels > candidate.redPixels * 1.15).takeIf { it },
+                bearishColor = (candidate.redPixels > candidate.greenPixels * 1.15).takeIf { it },
+                bodyHeightPixels = candidate.height
+            )
+        }
+
         val message = buildString {
             append("кандидаты тел: ${candidates.size} (зелёных ${bullish}, красных ${bearish}); ")
             append("медиана тела ${medianBody}px, шаг свечей ${spacing}%; ")
@@ -165,7 +194,8 @@ object CandleVisionAnalyzer {
             candlesWithLowerWick = lower.size,
             medianUpperWickHeight = upper.takeIf { it.isNotEmpty() }?.let(::median) ?: 0,
             medianLowerWickHeight = lower.takeIf { it.isNotEmpty() }?.let(::median) ?: 0,
-            wickConfidence = wickConfidence
+            wickConfidence = wickConfidence,
+            candleGeometry = candleGeometry
         )
     }
 
