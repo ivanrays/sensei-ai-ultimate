@@ -77,11 +77,19 @@ object CandleVisionAnalyzer {
             return CandleVisionResult(0, 0, 0, 0, "экран слишком мал для поиска свечей")
         }
 
-        val left = (width * 0.035f).toInt()
-        val right = (width * 0.965f).toInt()
-        val top = (height * 0.10f).toInt()
-        val bottom = (height * 0.82f).toInt()
         val step = max(1, min(width, height) / 480)
+        val viewport = ChartViewportDetector.detect(bitmap, step)
+        if (viewport == null) {
+            return CandleVisionResult(
+                0, 0, 0, 0,
+                "область графика не определена: недостаточно распределённых свечных цветовых признаков; анализ остановлен",
+                (height * 0.10f).toInt(), (height * 0.82f).toInt()
+            )
+        }
+        val left = viewport.left
+        val right = viewport.right
+        val top = viewport.top
+        val bottom = viewport.bottom
         val active = mutableListOf<Column>()
 
         var x = left
@@ -207,6 +215,7 @@ object CandleVisionAnalyzer {
         }
 
         val message = buildString {
+            append("область графика автоопределена: x=${left}..${right}, y=${top}..${bottom}; ")
             append("кандидаты тел: ${candidates.size} (зелёных ${bullish}, красных ${bearish}); ")
             append("медиана тела ${medianBody}px, шаг свечей ${spacing}%; ")
             append("кандидаты теней: верхних ${upper.size}, нижних ${lower.size}; ")
