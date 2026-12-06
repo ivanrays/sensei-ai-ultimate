@@ -37,6 +37,7 @@ class ScreenCaptureService : Service() {
     private var imageReader: ImageReader? = null
     private var lastAnalysisAt = 0L
     private var lastOcrAt = 0L
+    private var ocrInFlight = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createNotificationChannel()
@@ -136,8 +137,9 @@ class ScreenCaptureService : Service() {
         )
 
         val now = System.currentTimeMillis()
-        if (now - lastOcrAt >= 5000L) {
+        if (!ocrInFlight && now - lastOcrAt >= 5000L) {
             lastOcrAt = now
+            ocrInFlight = true
             val scale = minOf(1f, 1600f / maxOf(frame.width, frame.height).toFloat())
             val ocrBitmap = if (scale < 1f) {
                 Bitmap.createScaledBitmap(frame, (frame.width * scale).toInt().coerceAtLeast(1),
@@ -145,8 +147,10 @@ class ScreenCaptureService : Service() {
             } else {
                 frame.copy(Bitmap.Config.ARGB_8888, false)
             }
-            FootprintOcrAnalyzer.analyze(ocrBitmap) { ocr ->
-                ocrBitmap.recycle()
+            try {
+                FootprintOcrAnalyzer.analyze(ocrBitmap) { ocr ->
+                    if (!ocrBitmap.isRecycled) ocrBitmap.recycle()
+                    ocrInFlight = false
                 val found = listOfNotNull(
                     if (ocr.bidHeader) "Bid" else null,
                     if (ocr.askHeader) "Ask" else null,
@@ -157,6 +161,11 @@ class ScreenCaptureService : Service() {
                     "Footprint OCR: ${ocr.summary} | чисел: ${ocr.numericTokens} | ${ocr.geometrySummary}" +
                         if (found.isNotEmpty()) " | заголовки: ${found.joinToString()}" else ""
                 )
+                }
+            } catch (_: Exception) {
+                if (!ocrBitmap.isRecycled) ocrBitmap.recycle()
+                ocrInFlight = false
+                publishDiagnostic("OCR не запустился: повторим на следующем кадре")
             }
         }
         frame.recycle()
