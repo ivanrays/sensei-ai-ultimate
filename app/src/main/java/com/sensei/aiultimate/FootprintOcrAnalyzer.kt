@@ -212,5 +212,13 @@ object FootprintOcrAnalyzer {
                     0, null, "ценовая шкала недоступна из-за ошибки OCR"
                 ))
             }
+            .addOnCanceledListener {
+                callback(FootprintOcrResult(
+                    false, false, false, false, 0, "",
+                    "OCR отменён: повторная попытка при следующем кадре",
+                    0, 0, 0, "геометрия недоступна", emptyList(), false,
+                    0, null, "ценовая шкала недоступна из-за отмены OCR"
+                ))
+            }
     }
 }
