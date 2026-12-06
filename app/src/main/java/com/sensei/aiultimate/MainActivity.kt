@@ -193,8 +193,10 @@ class MainActivity : Activity() {
             showNoTrade("NO TRADE — сигнал устарел (${ageSeconds} сек.). Нужны новые данные")
             return
         }
-        val end = message.indexOf(" | ", start)
-        val signal = if (end > start) message.substring(start, end) else message.substring(start)
+        val pipeEnd = message.indexOf(" | ", start).takeIf { it >= 0 } ?: Int.MAX_VALUE
+        val lineEnd = message.indexOf("\\n", start).takeIf { it >= 0 } ?: Int.MAX_VALUE
+        val end = minOf(pipeEnd, lineEnd)
+        val signal = if (end > start && end != Int.MAX_VALUE) message.substring(start, end) else message.substring(start)
         signalStatus.text = "$signal\nОбновлено: ${ageSeconds} сек. назад"
         val bg = when {
             signal.contains("CALL") -> Color.rgb(13, 92, 67)
