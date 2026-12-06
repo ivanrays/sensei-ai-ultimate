@@ -32,10 +32,10 @@ object CandleSequenceAnalyzer {
         val meanDeviation = gaps.map { abs(it - medianGap) }.average()
         val consistency = (100.0 * (1.0 - meanDeviation / medianGap))
             .toInt().coerceIn(0, 100)
-        if (consistency < 35) {
+        if (consistency < 55) {
             return CandleSequenceAssessment(
                 false, ordered.size, consistency, MarketTrend.UNCLEAR, 0, 0,
-                listOf("Неравномерный шаг свечей ($consistency%): возможны лишние цветные элементы или пропуски")
+                listOf("Слишком неравномерный шаг свечей ($consistency% < 55%): возможны лишние цветные элементы, пропуски или неверное выделение графика")
             )
         }
 
