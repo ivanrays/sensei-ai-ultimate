@@ -17,6 +17,7 @@ import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Looper
 import android.util.DisplayMetrics
@@ -38,6 +39,8 @@ class ScreenCaptureService : Service() {
     private var projection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
+    private var captureThread: HandlerThread? = null
+    private var captureHandler: Handler? = null
     private var lastAnalysisAt = 0L
     private var lastOcrAt = 0L
     private var ocrInFlight = false
@@ -71,6 +74,14 @@ class ScreenCaptureService : Service() {
             @Suppress("DEPRECATION")
             (getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(metrics)
 
+            // Pixel scanning is CPU-heavy. Keep it off Android's main thread so
+            // chart capture cannot freeze the app UI or delay system callbacks.
+            if (captureThread == null) {
+                captureThread = HandlerThread("SENSEI-frame-analysis").also { it.start() }
+                captureHandler = Handler(captureThread!!.looper)
+            }
+            val workerHandler = captureHandler ?: throw IllegalStateException("Capture worker unavailable")
+
             imageReader = ImageReader.newInstance(
                 metrics.widthPixels,
                 metrics.heightPixels,
@@ -90,7 +101,7 @@ class ScreenCaptureService : Service() {
                 } finally {
                     image.close()
                 }
-            }, Handler(Looper.getMainLooper()))
+            }, workerHandler)
 
             virtualDisplay = projection?.createVirtualDisplay(
                 "SENSEI-screen-capture",
@@ -100,7 +111,7 @@ class ScreenCaptureService : Service() {
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 imageReader?.surface,
                 null,
-                Handler(Looper.getMainLooper())
+                workerHandler
             )
         } catch (_: Exception) {
             publishDiagnostic("Ошибка запуска захвата экрана")
@@ -359,6 +370,9 @@ class ScreenCaptureService : Service() {
         virtualDisplay = null
         imageReader?.close()
         imageReader = null
+        captureThread?.quitSafely()
+        captureThread = null
+        captureHandler = null
         val activeProjection = projection
         projection = null
         activeProjection?.stop()
