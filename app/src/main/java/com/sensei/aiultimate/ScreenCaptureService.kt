@@ -176,6 +176,7 @@ class ScreenCaptureService : Service() {
                 val mappedCandidates = if (sourceCalibration != null) {
                     CandlePriceCandidateMapper.map(candles.candleGeometry, sourceCalibration)
                 } else emptyList()
+                val reconstruction = OhlcCandidateReconstructor.reconstruct(mappedCandidates)
                 val candlePriceDetails = when {
                     sourceCalibration == null ->
                         " | PRICE-MAPPED CANDLES: 0 — ценовая шкала не прошла проверку"
@@ -183,7 +184,8 @@ class ScreenCaptureService : Service() {
                         " | PRICE-MAPPED CANDLES: 0 — геометрия вне откалиброванного диапазона"
                     else ->
                         " | PRICE-MAPPED CANDLES: ${mappedCandidates.size} кандидатов; " +
-                            "это ещё не подтверждённые OHLC"
+                            "предварительно OHLC принято ${reconstruction.accepted}, " +
+                            "отклонено ${reconstruction.rejected}; ${reconstruction.explanation}"
                 }
                 publishDiagnostic(
                     "Footprint OCR: ${ocr.summary} | чисел: ${ocr.numericTokens} | ${ocr.geometrySummary}" +
