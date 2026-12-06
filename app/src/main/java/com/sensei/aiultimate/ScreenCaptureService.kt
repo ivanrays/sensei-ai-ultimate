@@ -131,10 +131,14 @@ class ScreenCaptureService : Service() {
         val buffer: ByteBuffer = plane.buffer
         buffer.rewind()
         val fullBitmap = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
-        fullBitmap.copyPixelsFromBuffer(buffer)
-        val frame = Bitmap.createBitmap(fullBitmap, 0, 0, image.width, image.height)
-        fullBitmap.recycle()
+        val frame = try {
+            fullBitmap.copyPixelsFromBuffer(buffer)
+            Bitmap.createBitmap(fullBitmap, 0, 0, image.width, image.height)
+        } finally {
+            if (!fullBitmap.isRecycled) fullBitmap.recycle()
+        }
 
+        try {
         val result = FrameAnalyzer.inspect(frame)
         val candles = CandleVisionAnalyzer.inspect(frame)
         val footprint = FootprintAnalyzer.inspect(frame)
@@ -233,7 +237,9 @@ class ScreenCaptureService : Service() {
                 publishDiagnostic("OCR не запустился: повторим на следующем кадре")
             }
         }
-        frame.recycle()
+        } finally {
+            if (!frame.isRecycled) frame.recycle()
+        }
     }
 
  
