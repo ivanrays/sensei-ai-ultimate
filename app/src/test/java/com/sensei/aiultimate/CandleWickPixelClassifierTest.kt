@@ -24,4 +24,18 @@ class CandleWickPixelClassifierTest {
     fun rejectsEmptyPixelRun() {
         assertFalse(isNarrowCenteredWick(centerIsNeutral = false, neutralHits = 0, radius = 2))
     }
+    @Test
+    fun acceptsNarrowWickUsingCandleBodyColor() {
+        assertTrue(isNarrowCandleWick(centerMatchesCandle = true, candleColorHits = 2, radius = 2))
+    }
+
+    @Test
+    fun rejectsColoredPixelsNotCrossingCenter() {
+        assertFalse(isNarrowCandleWick(centerMatchesCandle = false, candleColorHits = 2, radius = 2))
+    }
+
+    @Test
+    fun rejectsWideColoredGridOrPanelLine() {
+        assertFalse(isNarrowCandleWick(centerMatchesCandle = true, candleColorHits = 5, radius = 2))
+    }
 }
