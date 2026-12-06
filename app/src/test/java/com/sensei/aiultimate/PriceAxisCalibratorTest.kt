@@ -55,4 +55,21 @@ class PriceAxisCalibratorTest {
             )
         )
     }
+    @Test
+    fun convertsScaledOcrCoordinatesBackToSourcePixels() {
+        val calibrated = PriceAxisCalibrator.calibrate(
+            listOf(
+                PriceAxisLabel(50f, 1.1000),
+                PriceAxisLabel(100f, 1.0900),
+                PriceAxisLabel(150f, 1.0800)
+            )
+        )
+        requireNotNull(calibrated)
+        val source = calibrated.toSourceCoordinates(0.5f)
+        requireNotNull(source)
+        assertEquals(100f, source.topY, 0.001f)
+        assertEquals(300f, source.bottomY, 0.001f)
+        assertEquals(-0.0001, source.pricePerPixel, 0.000000001)
+    }
+
 }
