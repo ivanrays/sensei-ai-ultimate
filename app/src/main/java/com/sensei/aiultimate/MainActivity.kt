@@ -195,7 +195,7 @@ class MainActivity : Activity() {
         }
         val end = message.indexOf(" | ", start)
         val signal = if (end > start) message.substring(start, end) else message.substring(start)
-        signalStatus.text = "$signal\\nОбновлено: ${ageSeconds} сек. назад"
+        signalStatus.text = "$signal\nОбновлено: ${ageSeconds} сек. назад"
         val bg = when {
             signal.contains("CALL") -> Color.rgb(13, 92, 67)
             signal.contains("PUT") -> Color.rgb(132, 43, 48)
