@@ -8,7 +8,7 @@ data class AnalysisReport(
 ) {
     fun render(): String = buildString {
         appendLine("SENSEI — ЕДИНЫЙ ОТЧЁТ")
-        appendLine("РЕШЕНИЕ: ${decision.name}")
+        appendLine("СИГНАЛ: ${decision.name}")
         appendLine("КАЧЕСТВО ДАННЫХ: $dataQuality")
         sections.forEach { (title, body) ->
             appendLine()
