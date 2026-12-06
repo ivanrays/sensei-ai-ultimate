@@ -1,6 +1,7 @@
 package com.sensei.aiultimate
 
 import android.graphics.Bitmap
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -13,15 +14,17 @@ data class CandleVisionResult(
     val chartTop: Int = 0,
     val chartBottom: Int = 0,
     val medianBodyHeight: Int = 0,
-    val spacingConsistency: Int = 0
+    val spacingConsistency: Int = 0,
+    val candlesWithUpperWick: Int = 0,
+    val candlesWithLowerWick: Int = 0,
+    val medianUpperWickHeight: Int = 0,
+    val medianLowerWickHeight: Int = 0,
+    val wickConfidence: Int = 0
 )
 
 /**
- * Conservative first-stage candle-body detector.
- *
- * It searches the central screen area for separated red/green vertical bodies and
- * reports only image geometry. It deliberately does not convert screen pixels to
- * OHLC prices: that requires chart-axis calibration and reliable chart-region detection.
+ * Screenshot geometry only. It never turns screen coordinates into market prices.
+ * OHLC requires a separately calibrated price axis and verified candle boundaries.
  */
 object CandleVisionAnalyzer {
     fun inspect(bitmap: Bitmap): CandleVisionResult {
@@ -31,8 +34,6 @@ object CandleVisionAnalyzer {
             return CandleVisionResult(0, 0, 0, 0, "экран слишком мал для поиска свечей")
         }
 
-        // Exclude the very top status/header and bottom navigation area. This is a
-        // broad search window, not a claim that every chart app places its chart here.
         val left = (width * 0.035f).toInt()
         val right = (width * 0.965f).toInt()
         val top = (height * 0.10f).toInt()
@@ -71,43 +72,35 @@ object CandleVisionAnalyzer {
         }
 
         if (active.isEmpty()) {
-            return CandleVisionResult(0, 0, 0, 0, "цветные свечные тела не найдены в области поиска",
-                top, bottom)
+            return CandleVisionResult(0, 0, 0, 0,
+                "цветные свечные тела не найдены в области поиска", top, bottom)
         }
 
         val groups = mutableListOf<MutableList<Column>>()
         active.forEach { col ->
             val last = groups.lastOrNull()
-            if (last == null || col.x - last.last().x > step * 3) {
-                groups.add(mutableListOf(col))
-            } else {
-                last.add(col)
-            }
+            if (last == null || col.x - last.last().x > step * 3) groups.add(mutableListOf(col))
+            else last.add(col)
         }
 
         val candidates = groups.mapNotNull { group ->
             val span = group.last().x - group.first().x + step
             val red = group.sumOf { it.red }
             val green = group.sumOf { it.green }
-            val pixels = red + green
             val bodyTop = group.minOf { it.minY }
             val bodyBottom = group.maxOf { it.maxY }
             val bodyHeight = bodyBottom - bodyTop + 1
             val maxAllowedWidth = max(step * 14, width / 28)
-            // Reject broad colored panels and tiny isolated anti-aliasing fragments.
             if (span < step * 2 || span > maxAllowedWidth ||
-                pixels < 6 || bodyHeight < step * 3) {
-                null
-            } else {
-                BodyCandidate(
-                    centerX = (group.first().x + group.last().x) / 2,
-                    top = bodyTop,
-                    bottom = bodyBottom,
-                    height = bodyHeight,
-                    redPixels = red,
-                    greenPixels = green
-                )
-            }
+                red + green < 6 || bodyHeight < step * 3) null
+            else BodyCandidate(
+                centerX = (group.first().x + group.last().x) / 2,
+                top = bodyTop,
+                bottom = bodyBottom,
+                height = bodyHeight,
+                redPixels = red,
+                greenPixels = green
+            )
         }
 
         if (candidates.isEmpty()) {
@@ -118,32 +111,44 @@ object CandleVisionAnalyzer {
 
         var bullish = 0
         var bearish = 0
-        candidates.forEach { candidate ->
+        candidates.forEach { c ->
             when {
-                candidate.greenPixels > candidate.redPixels * 1.15 -> bullish++
-                candidate.redPixels > candidate.greenPixels * 1.15 -> bearish++
+                c.greenPixels > c.redPixels * 1.15 -> bullish++
+                c.redPixels > c.greenPixels * 1.15 -> bearish++
             }
         }
-        val classified = bullish + bearish
-        val confidence = ((classified.toFloat() / candidates.size) * 100).toInt()
-        val heights = candidates.map { it.height }.sorted()
-        val medianHeight = heights[heights.size / 2]
+        val confidence = ((bullish + bearish).toFloat() / candidates.size * 100).toInt()
+        val medianBody = median(candidates.map { it.height })
         val gaps = candidates.zipWithNext { a, b -> b.centerX - a.centerX }.filter { it > 0 }
-        val spacingConsistency = if (gaps.size < 2) 0 else {
+        val spacing = if (gaps.size < 2) 0 else {
             val mean = gaps.average()
-            val deviation = gaps.map { kotlin.math.abs(it - mean) }.average()
+            val deviation = gaps.map { abs(it - mean) }.average()
             (100.0 * (1.0 - deviation / mean.coerceAtLeast(1.0))).toInt().coerceIn(0, 100)
         }
 
-        val message = when {
-            candidates.size < 5 ->
-                "найдено только ${candidates.size} кандидатов тел свечей; OHLC не извлечён"
-            confidence < 60 ->
-                "цвет тел неоднозначен (${confidence}% классификации); OHLC не извлечён"
-            else ->
-                "кандидаты тел: ${candidates.size} (зелёных ${bullish}, красных ${bearish}); " +
-                    "геометрия: медиана высоты ${medianHeight}px, равномерность шага ${spacingConsistency}%; " +
-                    "тени и цены OHLC ещё не восстановлены"
+        // A wick candidate must be a short vertical run of neutral pixels immediately
+        // adjacent to a colored body. Single-pixel horizontal grid lines are rejected.
+        val wickMeasures = candidates.map { candidate ->
+            measureWicks(bitmap, candidate, step, top, bottom)
+        }
+        val upper = wickMeasures.mapNotNull { it.first.takeIf { value -> value > 0 } }
+        val lower = wickMeasures.mapNotNull { it.second.takeIf { value -> value > 0 } }
+        val wickDetected = upper.size + lower.size
+        val wickConfidence = if (candidates.size == 0) 0
+            else (100f * wickDetected / (candidates.size * 2)).toInt().coerceIn(0, 100)
+
+        val message = buildString {
+            append("кандидаты тел: ${candidates.size} (зелёных ${bullish}, красных ${bearish}); ")
+            append("медиана тела ${medianBody}px, шаг свечей ${spacing}%; ")
+            append("кандидаты теней: верхних ${upper.size}, нижних ${lower.size}; ")
+            append("медиана верхней тени ${upper.takeIf { it.isNotEmpty() }?.let(::median) ?: 0}px, ")
+            append("нижней ${lower.takeIf { it.isNotEmpty() }?.let(::median) ?: 0}px; ")
+            append("уверенность геометрии теней ${wickConfidence}%. ")
+            if (candidates.size < 5 || confidence < 60 || wickConfidence < 25) {
+                append("Качество распознавания недостаточно; OHLC не извлечён.")
+            } else {
+                append("Это только геометрия пикселей; OHLC и цены ещё не восстановлены.")
+            }
         }
 
         return CandleVisionResult(
@@ -154,9 +159,81 @@ object CandleVisionAnalyzer {
             message = message,
             chartTop = top,
             chartBottom = bottom,
-            medianBodyHeight = medianHeight,
-            spacingConsistency = spacingConsistency
+            medianBodyHeight = medianBody,
+            spacingConsistency = spacing,
+            candlesWithUpperWick = upper.size,
+            candlesWithLowerWick = lower.size,
+            medianUpperWickHeight = upper.takeIf { it.isNotEmpty() }?.let(::median) ?: 0,
+            medianLowerWickHeight = lower.takeIf { it.isNotEmpty() }?.let(::median) ?: 0,
+            wickConfidence = wickConfidence
         )
+    }
+
+    private fun measureWicks(
+        bitmap: Bitmap,
+        candle: BodyCandidate,
+        step: Int,
+        chartTop: Int,
+        chartBottom: Int
+    ): Pair<Int, Int> {
+        val radius = max(1, step * 2)
+        val upper = findNeutralVerticalRun(
+            bitmap, candle.centerX, candle.top - 1, -1,
+            radius, max(chartTop, candle.top - 80 * step), chartTop
+        )
+        val lower = findNeutralVerticalRun(
+            bitmap, candle.centerX, candle.bottom + 1, 1,
+            radius, min(chartBottom, candle.bottom + 80 * step), chartBottom
+        )
+        return upper to lower
+    }
+
+    private fun findNeutralVerticalRun(
+        bitmap: Bitmap,
+        centerX: Int,
+        startY: Int,
+        direction: Int,
+        radius: Int,
+        limitY: Int,
+        chartTop: Int
+    ): Int {
+        val width = bitmap.width
+        val height = bitmap.height
+        var run = 0
+        var bestRun = 0
+        var y = startY
+        var scanned = 0
+        while (if (direction < 0) y >= limitY else y <= limitY) {
+            var neutralHits = 0
+            for (dx in -radius..radius) {
+                val x = centerX + dx
+                if (x !in 1 until width || y !in 1 until height) continue
+                val color = bitmap.getPixel(x, y)
+                val r = (color ushr 16) and 0xff
+                val g = (color ushr 8) and 0xff
+                val b = color and 0xff
+                val maxChannel = max(r, max(g, b))
+                val minChannel = min(r, min(g, b))
+                val luminance = (r + g + b) / 3
+                if (maxChannel - minChannel <= 42 && luminance in 55..225) neutralHits++
+            }
+            if (neutralHits >= max(2, radius)) {
+                run++
+                bestRun = max(bestRun, run)
+            } else {
+                if (run >= 2) break
+                run = 0
+            }
+            y += direction
+            scanned++
+            if (scanned > 1000) break
+        }
+        return if (bestRun >= 2) bestRun * direction.let { abs(it) } else 0
+    }
+
+    private fun median(values: List<Int>): Int {
+        val sorted = values.sorted()
+        return sorted[sorted.size / 2]
     }
 
     private data class Column(
