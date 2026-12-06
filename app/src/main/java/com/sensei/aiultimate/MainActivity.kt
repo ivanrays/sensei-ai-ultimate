@@ -58,7 +58,7 @@ class MainActivity : Activity() {
         if (!savedSignal.isNullOrBlank() && signalAt > 0L) {
             updateSignalCard(savedSignal, signalAt)
         } else {
-            showNoTrade("NO TRADE — ожидаю первое распознавание Footprint")
+            showNoTrade("NO TRADE — подключи захват и нажми «АНАЛИЗИРОВАТЬ СКРИНШОТ»")
         }
     }
 
@@ -112,6 +112,19 @@ class MainActivity : Activity() {
             setOnClickListener { requestScreenCapture() }
         }
         root.addView(start, matchWrap())
+
+        val analyze = Button(this).apply {
+            text = "АНАЛИЗИРОВАТЬ СКРИНШОТ"
+            isAllCaps = false
+            setOnClickListener {
+                val request = Intent(this@MainActivity, ScreenCaptureService::class.java).apply {
+                    action = ScreenCaptureService.ACTION_ANALYZE_NOW
+                }
+                startService(request)
+                status.text = "Запрос отправлен. Считываю текущий экран…"
+            }
+        }
+        root.addView(analyze, matchWrap())
 
         val stop = Button(this).apply {
             text = "ОСТАНОВИТЬ АНАЛИЗ"
@@ -176,7 +189,7 @@ class MainActivity : Activity() {
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service)
                 else startService(service)
-                status.text = "Статус: захват подключён. Открой график Pocket Option и нажми «АНАЛИЗИРОВАТЬ» в уведомлении SENSEI."
+                status.text = "Захват подключён. Открой Pocket Option, вернись в SENSEI и нажми «АНАЛИЗИРОВАТЬ СКРИНШОТ»."
             } else {
                 status.text = "Статус: разрешение на захват не выдано"
             }
@@ -194,7 +207,7 @@ class MainActivity : Activity() {
             return
         }
         val pipeEnd = message.indexOf(" | ", start).takeIf { it >= 0 } ?: Int.MAX_VALUE
-        val lineEnd = message.indexOf("\\n", start).takeIf { it >= 0 } ?: Int.MAX_VALUE
+        val lineEnd = message.indexOf("\n", start).takeIf { it >= 0 } ?: Int.MAX_VALUE
         val end = minOf(pipeEnd, lineEnd)
         val signal = if (end > start && end != Int.MAX_VALUE) message.substring(start, end) else message.substring(start)
         signalStatus.text = "$signal\nОбновлено: ${ageSeconds} сек. назад"
