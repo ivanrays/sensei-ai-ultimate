@@ -93,6 +93,15 @@ class MainActivity : Activity() {
         }
         root.addView(start, matchWrap())
 
+        val stop = Button(this).apply {
+            text = "ОСТАНОВИТЬ АНАЛИЗ"
+            setOnClickListener {
+                stopService(Intent(this@MainActivity, ScreenCaptureService::class.java))
+                status.text = "Статус: захват экрана остановлен"
+            }
+        }
+        root.addView(stop, matchWrap())
+
         status = TextView(this).apply {
             text = "Статус: ожидание разрешения"
             textSize = 15f
@@ -102,17 +111,18 @@ class MainActivity : Activity() {
         root.addView(status, matchWrap())
 
         val info = TextView(this).apply {
-            text = "ТЕКУЩИЙ ЭТАП\n\n" +
+            text = "ТЕКУЩИЕ ВОЗМОЖНОСТИ\n\n" +
                 "✓ Захват изображения экрана с разрешения пользователя\n" +
                 "✓ Проверка размера и контрастности кадра\n" +
                 "✓ Поиск цветовых областей Footprint\n" +
-                "✓ Предварительная оценка перевеса покупателей/продавцов по строкам\n" +
+                "✓ Предварительный поиск цветовых областей Footprint\n" +
                 "✓ OCR на устройстве: поиск заголовков Bid, Ask, Delta/CVD и Volume\n\n" +
-                "СЛЕДУЮЩИЙ ЭТАП\n" +
+                "ЧТО ЕЩЁ НЕ ГОТОВО\n" +
                 "Привязка распознанных чисел к колонкам и ценовым уровням, " +
                 "затем проверка дисбалансов, поглощения и CVD.\n\n" +
                 "Важно: OCR пока только находит подписи и числовые фрагменты. " +
-                "Реальные Delta/CVD и сигналы не рассчитываются без проверки колонок и источника данных."
+                "Цветовой перевес на скриншоте не равен реальному объёму покупателей и продавцов. " +
+                "Приложение пока является диагностическим прототипом, а не готовым генератором сделок."
             textSize = 14f
             setTextColor(Color.rgb(194, 203, 220))
             setPadding(18, 18, 18, 18)
