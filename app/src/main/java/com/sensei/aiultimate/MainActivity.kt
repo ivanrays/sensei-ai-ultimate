@@ -2,13 +2,15 @@ package com.sensei.aiultimate
 
 import android.Manifest
 import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
-import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -18,6 +20,16 @@ import android.graphics.Color
 class MainActivity : Activity() {
     private val captureRequest = 4101
     private lateinit var status: TextView
+    private var receiverRegistered = false
+
+    private val diagnosticsReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val message = intent?.getStringExtra(ScreenCaptureService.EXTRA_DIAGNOSTIC_MESSAGE)
+            if (!message.isNullOrBlank() && ::status.isInitialized) {
+                status.text = "АНАЛИЗ КАДРА: $message"
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -28,6 +40,26 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4102)
         }
         render()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val filter = IntentFilter(ScreenCaptureService.ACTION_FRAME_DIAGNOSTICS)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(diagnosticsReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(diagnosticsReceiver, filter)
+        }
+        receiverRegistered = true
+    }
+
+    override fun onStop() {
+        if (receiverRegistered) {
+            unregisterReceiver(diagnosticsReceiver)
+            receiverRegistered = false
+        }
+        super.onStop()
     }
 
     private fun render() {
@@ -63,22 +95,22 @@ class MainActivity : Activity() {
 
         status = TextView(this).apply {
             text = "Статус: ожидание разрешения"
-            textSize = 16f
+            textSize = 15f
             setTextColor(Color.WHITE)
             setPadding(0, 24, 0, 18)
         }
         root.addView(status, matchWrap())
 
         val info = TextView(this).apply {
-            text = "ПЛАН МОДУЛЕЙ\n\n" +
-                "01  Захват видимой области экрана\n" +
-                "02  Распознавание свечей и элементов Footprint\n" +
-                "03  Рыночная структура: BOS / CHoCH / FVG\n" +
-                "04  Ордер-флоу: Delta / Bid × Ask / дисбалансы\n" +
-                "05  Решение: CALL / PUT / NO TRADE\n" +
-                "06  История и статистика сигналов\n\n" +
-                "Важно: приложение пока проверяет захват экрана. " +
-                "Торговые сигналы не формируются, пока распознавание не проверено на реальных скриншотах."
+            text = "ТЕКУЩИЙ ЭТАП\n\n" +
+                "✓ Захват изображения экрана с разрешения пользователя\n" +
+                "✓ Проверка размера и контрастности кадра\n" +
+                "✓ Поиск базовых красных и зелёных цветовых областей\n\n" +
+                "ДАЛЬШЕ\n" +
+                "Распознавание свечей, осей, ценовых уровней и Footprint. " +
+                "Затем проверка структуры рынка и ордер-флоу.\n\n" +
+                "Важно: цветовые пиксели сами по себе не являются сигналом CALL или PUT. " +
+                "Пока распознавание не проверено, приложение не выдаёт направление сделки."
             textSize = 14f
             setTextColor(Color.rgb(194, 203, 220))
             setPadding(18, 18, 18, 18)
@@ -105,7 +137,7 @@ class MainActivity : Activity() {
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service)
                 else startService(service)
-                status.text = "Статус: разрешение получено, запускаю захват…"
+                status.text = "Статус: разрешение получено, запускаю анализ кадров…"
             } else {
                 status.text = "Статус: разрешение на захват не выдано"
             }
