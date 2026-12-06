@@ -48,9 +48,15 @@ object MarketStructureAnalyzer {
         for (i in 2 until candles.lastIndex - 1) {
             val c = candles[i]
             if (c.high > candles[i - 1].high && c.high > candles[i - 2].high &&
-                c.high >= candles[i + 1].high && c.high >= candles[i + 2].high) highs += c.high
+                c.high >= candles[i + 1].high && c.high >= candles[i + 2].high) {
+                highs += c.high
+                confirmedHighs += i to c.high
+            }
             if (c.low < candles[i - 1].low && c.low < candles[i - 2].low &&
-                c.low <= candles[i + 1].low && c.low <= candles[i + 2].low) lows += c.low
+                c.low <= candles[i + 1].low && c.low <= candles[i + 2].low) {
+                lows += c.low
+                confirmedLows += i to c.low
+            }
         }
 
         val recentHighs = highs.takeLast(3)
