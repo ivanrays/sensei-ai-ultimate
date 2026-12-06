@@ -44,7 +44,7 @@ object PriceAxisCalibrator {
         val rowClusters = mutableListOf<MutableList<PriceAxisLabel>>()
         finiteLabels.forEach { label ->
             val lastCluster = rowClusters.lastOrNull()
-            if (lastCluster != null && label.y - lastCluster.last().y <= 2f) {
+            if (lastCluster != null && label.y - lastCluster.first().y <= 2f) {
                 lastCluster.add(label)
             } else {
                 rowClusters.add(mutableListOf(label))
