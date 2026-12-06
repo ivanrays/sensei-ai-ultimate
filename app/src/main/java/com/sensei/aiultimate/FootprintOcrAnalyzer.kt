@@ -22,7 +22,10 @@ data class FootprintOcrResult(
     val numericColumns: Int,
     val geometrySummary: String,
     val pairedBarSummaries: List<String>,
-    val liveDataPaused: Boolean
+    val liveDataPaused: Boolean,
+    val priceAxisLabels: Int = 0,
+    val priceAxisCalibration: PriceAxisCalibration? = null,
+    val priceAxisSummary: String = "ценовая шкала не проверена"
 )
 
 object FootprintOcrAnalyzer {
@@ -63,6 +66,27 @@ object FootprintOcrAnalyzer {
                 }
                 val numeric = tokens.filter {
                     Regex("^[-+]?\\d[\\d,.]*$").matches(it.text) && it.number != null
+                }
+
+                // Price-axis OCR is intentionally restricted to the far-right strip.
+                // Keep decimal separators for prices; volume-cell parsing above remains separate.
+                val axisCandidates = tokens.mapNotNull { token ->
+                    val normalizedPrice = token.text.replace(" ", "").replace(",", ".")
+                    val isPriceLike = Regex("^[+-]?\\d{1,7}\\.\\d{1,8}$").matches(normalizedPrice)
+                    if (isPriceLike && token.x >= bitmap.width * 0.78f) {
+                        normalizedPrice.toDoubleOrNull()?.let { PriceAxisLabel(token.y.toFloat(), it) }
+                    } else null
+                }
+                val axisCalibration = PriceAxisCalibrator.calibrate(axisCandidates)
+                val axisSummary = when {
+                    axisCalibration != null ->
+                        "ценовая шкала предварительно откалибрована: меток ${axisCalibration.labelCount}, " +
+                            "цена/пиксель ${"%.8f".format(axisCalibration.pricePerPixel)}, " +
+                            "макс. ошибка ${"%.6f".format(axisCalibration.maxResidual)}"
+                    axisCandidates.size < 3 ->
+                        "ценовая шкала: найдено ${axisCandidates.size} подходящих числовых меток справа; нужно минимум 3"
+                    else ->
+                        "ценовая шкала отклонена: метки не образуют надёжную линейную шкалу"
                 }
                 val medianHeight = numeric.map { it.h }.sorted()
                     .let { if (it.isEmpty()) 12 else it[it.size / 2] }
@@ -173,14 +197,16 @@ object FootprintOcrAnalyzer {
                     if (liveDataPaused) "Данные графика приостановлены или идёт переподключение — расчёты заблокированы" else summary,
                     rows.size, multiRows, ordered.size,
                     if (liveDataPaused) "LIVE DATA PAUSED: обнови соединение источника" else geometry,
-                    summaries, liveDataPaused
+                    summaries, liveDataPaused,
+                    axisCandidates.size, axisCalibration, axisSummary
                 ))
             }
             .addOnFailureListener {
                 callback(FootprintOcrResult(
                     false, false, false, false, 0, "",
                     "Ошибка OCR: повторная попытка при следующем кадре",
-                    0, 0, 0, "геометрия недоступна", emptyList(), false
+                    0, 0, 0, "геометрия недоступна", emptyList(), false,
+                    0, null, "ценовая шкала недоступна из-за ошибки OCR"
                 ))
             }
     }
