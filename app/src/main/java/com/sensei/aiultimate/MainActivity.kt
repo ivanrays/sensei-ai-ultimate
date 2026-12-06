@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
@@ -174,6 +176,11 @@ class MainActivity : Activity() {
     }
 
     private fun requestScreenCapture() {
+        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+            status.text = "Разреши SENSEI показываться поверх других приложений, затем снова нажми подключение."
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            return
+        }
         val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         startActivityForResult(manager.createScreenCaptureIntent(), captureRequest)
     }
@@ -189,7 +196,7 @@ class MainActivity : Activity() {
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service)
                 else startService(service)
-                status.text = "Захват подключён. Открой Pocket Option, вернись в SENSEI и нажми «АНАЛИЗИРОВАТЬ СКРИНШОТ»."
+                status.text = "Захват подключён. Открой Pocket Option — на экране появится плавающая кнопка SENSEI."
             } else {
                 status.text = "Статус: разрешение на захват не выдано"
             }
