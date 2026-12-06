@@ -5,8 +5,8 @@ Android-first on-screen chart-analysis prototype.
 ## Implemented
 - Android MediaProjection screen capture with user consent.
 - Foreground service and live frame diagnostics.
-- First-pass visual detection of colored candle-body candidates, spacing/height geometry, and tentative neutral-pixel wick candidates; wick pixels must cross the candle center and remain narrow to reject broad horizontal grid lines.
-- OCR scan of the right-side price-axis strip; a linear pixel-to-price calibration is accepted only with at least three monotonic labels and a bounded fit residual. Repeated identical OCR rows are deduplicated; conflicting prices assigned to the same pixel row invalidate calibration.
+- First-pass visual detection of colored candle-body candidates, spacing/height geometry, and tentative neutral-pixel wick candidates; wick pixels must cross the candle center, remain narrow, and be contiguous with the candle body so distant grid/axis lines are not attached as wicks.
+- OCR scan of the right-side price-axis strip; a linear pixel-to-price calibration is accepted only with at least three monotonic labels and a bounded fit residual. Repeated identical OCR rows within a two-pixel tolerance are merged; conflicting prices assigned to the same row invalidate calibration.
 - Per-candle pixel geometry candidates (body boundaries and tentative wick endpoints) mapped through the validated axis calibration without extrapolating outside its visible range.
 - A conservative provisional OHLC candidate reconstructor that requires an unambiguous candle color, both detected wick endpoints, valid price bounds, unique candle positions, and at least 80% accepted candidates (minimum five).
 - A candle-sequence validator that checks at least 12 ordered candidates and horizontal spacing consistency before showing HH/HL, LH/LL, range, or unclear market-structure diagnostics.
@@ -20,7 +20,7 @@ Android-first on-screen chart-analysis prototype.
   - price-action impulse candidates based on range expansion, body size, and follow-through;
   - a confluence summary with separate CALL/PUT factor points and a conservative NO TRADE filter;
   - conservative expiry horizon hint only when sufficient verified OHLC and a clear trend are supplied.
-- Unit tests for invalid/insufficient OHLC, expiry abstention, impulse filtering, breakout-retest detection, duplicate/conflicting price-axis OCR rows, shared candle-color classification, directional wick rejection, and NO TRADE abstention when structure is unclear.
+- Unit tests for invalid/insufficient OHLC, expiry abstention, impulse filtering, breakout-retest detection, duplicate/conflicting and near-duplicate price-axis OCR rows, shared candle-color classification, directional wick rejection, and NO TRADE abstention when structure is unclear.
 - GitHub Actions debug APK workflow.
 
 ## Important integration status
