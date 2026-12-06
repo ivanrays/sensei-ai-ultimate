@@ -42,6 +42,17 @@ class MainActivity : Activity() {
         render()
     }
 
+    override fun onResume() {
+        super.onResume()
+        val prefs = getSharedPreferences("sensei_diagnostics", MODE_PRIVATE)
+        val saved = prefs.getString("latest_message", null)
+        val savedAt = prefs.getLong("latest_time", 0L)
+        if (!saved.isNullOrBlank()) {
+            val ageSeconds = ((System.currentTimeMillis() - savedAt).coerceAtLeast(0L) / 1000L)
+            status.text = "ПОСЛЕДНЯЯ ДИАГНОСТИКА (${ageSeconds} сек. назад): $saved"
+        }
+    }
+
     override fun onStart() {
         super.onStart()
         val filter = IntentFilter(ScreenCaptureService.ACTION_FRAME_DIAGNOSTICS)
@@ -122,7 +133,7 @@ class MainActivity : Activity() {
                 "затем проверка дисбалансов, поглощения и CVD.\n\n" +
                 "Важно: OCR пока только находит подписи и числовые фрагменты. " +
                 "Цветовой перевес на скриншоте не равен реальному объёму покупателей и продавцов. " +
-                "Приложение пока является диагностическим прототипом, а не готовым генератором сделок."
+                "ВАЖНО: в этой версии нет готового генератора сигналов. Выбор другого приложения для захвата не означает, что оно уже анализируется как трейдер. Сейчас собираются только диагностические данные. До проверки распознавания колонок результат должен быть NO TRADE."
             textSize = 14f
             setTextColor(Color.rgb(194, 203, 220))
             setPadding(18, 18, 18, 18)
