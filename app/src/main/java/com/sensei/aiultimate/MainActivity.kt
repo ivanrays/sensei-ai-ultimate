@@ -108,7 +108,7 @@ class MainActivity : Activity() {
         root.addView(subtitle, matchWrap())
 
         val start = Button(this).apply {
-            text = "ЗАХВАТИТЬ ЭКРАН ГРАФИКА"
+            text = "ПОДКЛЮЧИТЬ ЗАХВАТ ЭКРАНА"
             setOnClickListener { requestScreenCapture() }
         }
         root.addView(start, matchWrap())
@@ -176,7 +176,7 @@ class MainActivity : Activity() {
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service)
                 else startService(service)
-                status.text = "Статус: разрешение получено, запускаю анализ кадров…"
+                status.text = "Статус: захват подключён. Открой график Pocket Option и нажми «АНАЛИЗИРОВАТЬ» в уведомлении SENSEI."
             } else {
                 status.text = "Статус: разрешение на захват не выдано"
             }
