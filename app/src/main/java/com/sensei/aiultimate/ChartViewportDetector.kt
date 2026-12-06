@@ -18,9 +18,15 @@ data class ChartViewport(
  * Bounds are candidate chart coordinates, not proof that every pixel belongs to the plot.
  */
 object ChartViewportDetector {
-    fun detect(bitmap: Bitmap, step: Int = 1): ChartViewport? {
-        val width = bitmap.width
-        val height = bitmap.height
+    fun detect(bitmap: Bitmap, step: Int = 1): ChartViewport? =
+        detect(bitmap.width, bitmap.height, step) { x, y -> bitmap.getPixel(x, y) }
+
+    internal fun detect(
+        width: Int,
+        height: Int,
+        step: Int = 1,
+        pixelAt: (Int, Int) -> Int
+    ): ChartViewport? {
         if (width < 160 || height < 240) return null
 
         val scanLeft = (width * 0.06f).toInt()
@@ -38,7 +44,7 @@ object ChartViewportDetector {
             var hits = 0
             var y = scanTop
             while (y < scanBottom) {
-                val pixel = bitmap.getPixel(x, y)
+                val pixel = pixelAt(x, y)
                 if (((pixel ushr 24) and 0xff) > 180) {
                     val r = (pixel ushr 16) and 0xff
                     val g = (pixel ushr 8) and 0xff
