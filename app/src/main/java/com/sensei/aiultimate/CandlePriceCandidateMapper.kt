@@ -11,7 +11,9 @@ data class CandlePriceCandidate(
     val estimatedHigh: Double,
     val estimatedLow: Double,
     val bullishColor: Boolean?,
-    val bearishColor: Boolean?
+    val bearishColor: Boolean?,
+    val upperWickDetected: Boolean,
+    val lowerWickDetected: Boolean
 )
 
 object CandlePriceCandidateMapper {
@@ -46,7 +48,9 @@ object CandlePriceCandidateMapper {
                 estimatedHigh = high,
                 estimatedLow = low,
                 bullishColor = candle.bullishColor,
-                bearishColor = candle.bearishColor
+                bearishColor = candle.bearishColor,
+                upperWickDetected = candle.upperWickTopY != null,
+                lowerWickDetected = candle.lowerWickBottomY != null
             )
         }
     }
