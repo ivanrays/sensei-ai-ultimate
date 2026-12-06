@@ -93,6 +93,32 @@ object MarketStructureAnalyzer {
         if (rangeRatio > 2.2) notes += "Последний диапазон необычно велик относительно ATR"
         if (rangeRatio < 0.35) notes += "Последний диапазон очень мал относительно ATR"
 
+        // Conservative impulse candidate: expansion, a substantial body and
+        // same-direction follow-through. Diagnostic only, never a trade signal.
+        val priorRanges = candles.dropLast(1).takeLast(14).map { it.high - it.low }
+        val priorAverageRange = priorRanges.average()
+        val bodyRatio = if (lastRange > 0.0) body / lastRange else 0.0
+        val previous = candles[candles.lastIndex - 1]
+        val previousDirection = when {
+            previous.close > previous.open -> 1
+            previous.close < previous.open -> -1
+            else -> 0
+        }
+        val lastDirection = when {
+            last.close > last.open -> 1
+            last.close < last.open -> -1
+            else -> 0
+        }
+        if (priorAverageRange > 0.0 && lastRange >= priorAverageRange * 1.25 &&
+            bodyRatio >= 0.65 && lastDirection != 0 && lastDirection == previousDirection
+        ) {
+            notes += if (lastDirection > 0) {
+                "Кандидат бычьего импульса: расширение диапазона, крупное тело и продолжение предыдущей свечи; это не сигнал на вход"
+            } else {
+                "Кандидат медвежьего импульса: расширение диапазона, крупное тело и продолжение предыдущей свечи; это не сигнал на вход"
+            }
+        }
+
         return MarketStructureSnapshot(
             trend, highs, lows, lows.lastOrNull(), highs.lastOrNull(),
             atr, rangeRatio, bullishRejection, bearishRejection, notes
