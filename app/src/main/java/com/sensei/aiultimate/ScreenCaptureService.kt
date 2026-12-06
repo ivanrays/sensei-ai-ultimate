@@ -143,6 +143,7 @@ class ScreenCaptureService : Service() {
         val candles = CandleVisionAnalyzer.inspect(frame)
         val visualContext = CandleVisualContextAnalyzer.assess(candles.candleGeometry)
         val candlePatterns = CandlePatternAnalyzer.assess(candles.candleGeometry)
+        val visualLevels = VisualLevelAnalyzer.assess(candles.candleGeometry)
         val footprint = FootprintAnalyzer.inspect(frame)
         val footprintText = if (footprint.detected) {
             "ЦВЕТОВАЯ СТРУКТУРА (не Bid/Ask): зелёные ${(footprint.buyPressure * 100).toInt()}% / " +
@@ -158,6 +159,7 @@ class ScreenCaptureService : Service() {
                 "Свечи: " + candles.message + " | " +
                 "ВИЗУАЛЬНЫЙ КОНТЕКСТ: " + visualContext.explanation + " | " +
                 "СВЕЧНЫЕ МОДЕЛИ: " + candlePatterns.explanation + " | " +
+                "ВИЗУАЛЬНЫЕ УРОВНИ: " + visualLevels.explanation + " | " +
                 footprintText + " | " + footprint.note
         )
 
@@ -233,7 +235,8 @@ class ScreenCaptureService : Service() {
                         " | ${signalText}" + barDetails +
                         " | PRICE AXIS: ${ocr.priceAxisSummary}" + candlePriceDetails + sequenceDetails +
                         " | ВИЗУАЛЬНЫЙ КОНТЕКСТ: " + visualContext.explanation +
-                        " | СВЕЧНЫЕ МОДЕЛИ: " + candlePatterns.explanation
+                        " | СВЕЧНЫЕ МОДЕЛИ: " + candlePatterns.explanation +
+                        " | ВИЗУАЛЬНЫЕ УРОВНИ: " + visualLevels.explanation
                 )
                 notifyPreliminarySignal(signalText)
                 }
