@@ -234,15 +234,21 @@ class ScreenCaptureService : Service() {
                             "предварительно OHLC принято ${reconstruction.accepted}, " +
                             "отклонено ${reconstruction.rejected}; ${reconstruction.explanation}"
                 }
-                publishDiagnostic(
-                    "Footprint OCR: ${ocr.summary} | чисел: ${ocr.numericTokens} | ${ocr.geometrySummary}" +
-                        (if (found.isNotEmpty()) " | заголовки: ${found.joinToString()}" else "") +
-                        " | ${signalText}" + barDetails +
-                        " | PRICE AXIS: ${ocr.priceAxisSummary}" + candlePriceDetails + sequenceDetails +
-                        " | ВИЗУАЛЬНЫЙ КОНТЕКСТ: " + visualContext.explanation +
-                        " | СВЕЧНЫЕ МОДЕЛИ: " + candlePatterns.explanation +
-                        " | ВИЗУАЛЬНЫЕ УРОВНИ: " + visualLevels.explanation
+                val unifiedReport = AnalysisReportComposer.compose(
+                    candleDetection = candles.message +
+                        " | OCR: ${ocr.summary}; чисел: ${ocr.numericTokens}; ${ocr.geometrySummary}" +
+                        (if (found.isNotEmpty()) "; заголовки: ${found.joinToString()}" else "") +
+                        "; PRICE AXIS: ${ocr.priceAxisSummary}; ${candlePriceDetails}",
+                    visualContext = visualContext.explanation,
+                    candlePatterns = candlePatterns.explanation,
+                    visualLevels = visualLevels.explanation,
+                    footprintDiagnostics = "${footprintText}; OCR: ${ocr.summary}; ${barDetails}; ${signalText}",
+                    priceAxisCalibrated = sourceCalibration != null,
+                    mappedCandidateCount = mappedCandidates.size,
+                    sequenceAccepted = sequenceAssessment?.accepted == true,
+                    structureSummary = sequenceDetails
                 )
+                publishDiagnostic(unifiedReport.render())
                 notifyPreliminarySignal(signalText)
                 }
             } catch (_: Exception) {
