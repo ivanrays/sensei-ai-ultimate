@@ -7,6 +7,7 @@ Android-first on-screen chart-analysis prototype.
 - Foreground service and live frame diagnostics.
 - First-pass visual detection of colored candle-body candidates, spacing/height geometry, and tentative neutral-pixel wick candidates.
 - OCR scan of the right-side price-axis strip; a linear pixel-to-price calibration is accepted only with at least three monotonic labels and a bounded fit residual.
+- Per-candle pixel geometry candidates (body boundaries and tentative wick endpoints) mapped through the validated axis calibration without extrapolating outside its visible range.
 - Footprint OCR prototype for visible Bid/Ask-style columns; OCR pairing remains heuristic and source-dependent.
 - Conservative preliminary order-flow pressure assessment with notification cooldown.
 - OHLC rule engine and a separate market-structure module for verified candle data:
@@ -18,7 +19,7 @@ Android-first on-screen chart-analysis prototype.
 - GitHub Actions debug APK workflow.
 
 ## Important integration status
-The screen image pipeline does **not yet reconstruct numeric OHLC prices from chart pixels**. Price-axis OCR/calibration is currently diagnostic only; candle body/wick geometry has not yet been reliably paired with calibrated prices. The market-structure and expiry modules are ready to process verified OHLC input, but they are not yet fed by the screenshot recognizer. Therefore the app must not present their results as live chart signals.
+The screen image pipeline does **not yet reconstruct verified numeric OHLC prices from chart pixels**. It now produces tentative price-mapped candle geometry candidates for diagnostics, but body open/close semantics, wick detection, candle identity, and axis-label OCR still require validation on real chart layouts. The market-structure and expiry modules are ready to process verified OHLC input, but they are not yet fed by the screenshot recognizer. Therefore the app must not present their results as live chart signals.
 
 Footprint OCR is an experimental visual estimate. It is not exchange-level order flow, true centralized forex volume, or proof of absorption. Preliminary CALL/PUT wording based on OCR imbalance is only a pressure observation and is not an entry instruction.
 
