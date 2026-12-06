@@ -38,7 +38,7 @@ object CandleVisualContextAnalyzer {
             else -> "СМЕШАННОЕ ДВИЖЕНИЕ"
         }
         val balance = "зелёных $bullish, красных $bearish, неоднозначных $unknown"
-        val recent = candles.takeLast(6)
+        val recent = candles
         val upperWicks = recent.count { c ->
             val wick = c.upperWickTopY?.let { (c.bodyTopY - it).coerceAtLeast(0) } ?: 0
             wick >= c.bodyHeightPixels.coerceAtLeast(1) * 1.2
@@ -48,8 +48,8 @@ object CandleVisualContextAnalyzer {
             wick >= c.bodyHeightPixels.coerceAtLeast(1) * 1.2
         }
         val wickText = when {
-            upperWicks >= 3 -> "повторяются длинные верхних теней — возможное отвержение верхних цен"
-            lowerWicks >= 3 -> "повторяются длинные нижних теней — возможное отвержение нижних цен"
+            upperWicks >= 3 -> "повторяются длинные верхние тени — возможное отвержение верхних цен"
+            lowerWicks >= 3 -> "повторяются длинные нижние тени — возможное отвержение нижних цен"
             else -> "устойчивого повторения длинных теней не обнаружено"
         }
         return CandleVisualContextAssessment(
