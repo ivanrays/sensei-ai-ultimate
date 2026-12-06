@@ -47,6 +47,21 @@ internal fun isNarrowCandleWick(centerMatchesCandle: Boolean, candleColorHits: I
 
 internal enum class CandlePixelColor { RED, GREEN, OTHER }
 
+/**
+ * A candle body must have a clearly dominant direction color.
+ * Mixed red/green UI widgets and overlapping marks are rejected instead of guessed.
+ */
+internal fun dominantCandleColor(redPixels: Int, greenPixels: Int, ratio: Double = 1.35): CandlePixelColor {
+    if (redPixels < 0 || greenPixels < 0 || !ratio.isFinite() || ratio <= 1.0) {
+        return CandlePixelColor.OTHER
+    }
+    return when {
+        greenPixels > 0 && greenPixels.toDouble() >= redPixels * ratio -> CandlePixelColor.GREEN
+        redPixels > 0 && redPixels.toDouble() >= greenPixels * ratio -> CandlePixelColor.RED
+        else -> CandlePixelColor.OTHER
+    }
+}
+
 /** Shared RGB thresholds keep column scanning and body-boundary detection consistent. */
 internal fun classifyCandlePixel(r: Int, g: Int, b: Int): CandlePixelColor = when {
     r >= 125 && r > g * 1.28 && r > b * 1.18 -> CandlePixelColor.RED
@@ -150,8 +165,8 @@ object CandleVisionAnalyzer {
         var bearish = 0
         candidates.forEach { c ->
             when {
-                c.greenPixels > c.redPixels * 1.15 -> bullish++
-                c.redPixels > c.greenPixels * 1.15 -> bearish++
+                dominantCandleColor(c.redPixels, c.greenPixels) == CandlePixelColor.GREEN -> bullish++
+                dominantCandleColor(c.redPixels, c.greenPixels) == CandlePixelColor.RED -> bearish++
             }
         }
         val confidence = ((bullish + bearish).toFloat() / candidates.size * 100).toInt()
@@ -185,8 +200,8 @@ object CandleVisionAnalyzer {
                 bodyBottomY = candidate.bottom,
                 upperWickTopY = if (upperLength > 0) candidate.top - upperLength else null,
                 lowerWickBottomY = if (lowerLength > 0) candidate.bottom + lowerLength else null,
-                bullishColor = (candidate.greenPixels > candidate.redPixels * 1.15).takeIf { it },
-                bearishColor = (candidate.redPixels > candidate.greenPixels * 1.15).takeIf { it },
+                bullishColor = (dominantCandleColor(candidate.redPixels, candidate.greenPixels) == CandlePixelColor.GREEN).takeIf { it },
+                bearishColor = (dominantCandleColor(candidate.redPixels, candidate.greenPixels) == CandlePixelColor.RED).takeIf { it },
                 bodyHeightPixels = candidate.height
             )
         }
@@ -272,7 +287,8 @@ object CandleVisionAnalyzer {
         chartBottom: Int
     ): Pair<Int, Int> {
         val radius = max(1, step * 2)
-        val expectedColor = if (candle.greenPixels > candle.redPixels) CandlePixelColor.GREEN else CandlePixelColor.RED
+        val expectedColor = dominantCandleColor(candle.redPixels, candle.greenPixels)
+        if (expectedColor == CandlePixelColor.OTHER) return 0 to 0
         val upper = findWickVerticalRun(
             bitmap, candle.centerX, candle.top - 1, -1,
             radius, max(chartTop, candle.top - 80 * step), expectedColor
