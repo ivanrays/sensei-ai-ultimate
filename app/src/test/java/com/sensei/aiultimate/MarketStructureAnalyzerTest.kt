@@ -94,4 +94,16 @@ class MarketStructureAnalyzerTest {
     }
 
 
+
+    @Test
+    fun unclearStructureIsBlockedByConfluenceFilter() {
+        val candles = List(20) {
+            Candle(open = 1.0, high = 1.002, low = 0.998, close = 1.0)
+        }
+
+        val result = MarketStructureAnalyzer.analyze(candles)
+        assertEquals(MarketTrend.UNCLEAR, result.trend)
+        assertEquals("NO TRADE", result.preliminaryBias)
+        assertEquals(0, result.confluenceScore)
+    }
 }
