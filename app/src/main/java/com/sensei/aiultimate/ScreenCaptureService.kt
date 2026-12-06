@@ -157,7 +157,9 @@ class ScreenCaptureService : Service() {
                     if (ocr.deltaHeader) "Delta/CVD" else null,
                     if (ocr.volumeHeader) "Volume" else null
                 )
-                val barDetails = if (ocr.pairedBarSummaries.isNotEmpty()) {
+                val barDetails = if (ocr.liveDataPaused) {
+                    " | СИГНАЛЫ ЗАБЛОКИРОВАНЫ: LIVE DATA PAUSED"
+                } else if (ocr.pairedBarSummaries.isNotEmpty()) {
                     " | ПАРЫ Bid/Ask: " + ocr.pairedBarSummaries.joinToString(" ; ")
                 } else ""
                 publishDiagnostic(
