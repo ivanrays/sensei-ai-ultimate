@@ -24,6 +24,8 @@ class CandlePriceCandidateMapperTest {
             lowerWickBottomY = 280,
             bullishColor = true,
             bearishColor = null,
+            upperWickDetected = true,
+            lowerWickDetected = true,
             bodyHeightPixels = 41
         )
         val result = CandlePriceCandidateMapper.map(listOf(geometry), calibration)
@@ -45,6 +47,8 @@ class CandlePriceCandidateMapperTest {
             lowerWickBottomY = 130,
             bullishColor = null,
             bearishColor = null,
+            upperWickDetected = true,
+            lowerWickDetected = true,
             bodyHeightPixels = 41
         )
         assertTrue(CandlePriceCandidateMapper.map(listOf(geometry), calibration).isEmpty())
