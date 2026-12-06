@@ -157,9 +157,12 @@ class ScreenCaptureService : Service() {
                     if (ocr.deltaHeader) "Delta/CVD" else null,
                     if (ocr.volumeHeader) "Volume" else null
                 )
+                val barDetails = if (ocr.pairedBarSummaries.isNotEmpty()) {
+                    " | ПАРЫ Bid/Ask: " + ocr.pairedBarSummaries.joinToString(" ; ")
+                } else ""
                 publishDiagnostic(
                     "Footprint OCR: ${ocr.summary} | чисел: ${ocr.numericTokens} | ${ocr.geometrySummary}" +
-                        if (found.isNotEmpty()) " | заголовки: ${found.joinToString()}" else ""
+                        (if (found.isNotEmpty()) " | заголовки: ${found.joinToString()}" else "") + barDetails
                 )
                 }
             } catch (_: Exception) {
