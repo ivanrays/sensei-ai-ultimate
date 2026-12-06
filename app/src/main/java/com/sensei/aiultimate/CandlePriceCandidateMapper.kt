@@ -1,0 +1,53 @@
+package com.sensei.aiultimate
+
+/**
+ * Price-mapped visual candidate. This is deliberately not an OHLC Candle:
+ * body open/close and wick endpoints still need independent visual validation.
+ */
+data class CandlePriceCandidate(
+    val centerX: Int,
+    val bodyTopPrice: Double,
+    val bodyBottomPrice: Double,
+    val estimatedHigh: Double,
+    val estimatedLow: Double,
+    val bullishColor: Boolean?,
+    val bearishColor: Boolean?
+)
+
+object CandlePriceCandidateMapper {
+    fun map(
+        geometry: List<CandlePixelGeometry>,
+        calibration: PriceAxisCalibration
+    ): List<CandlePriceCandidate> {
+        if (geometry.isEmpty()) return emptyList()
+        return geometry.mapNotNull { candle ->
+            val top = candle.upperWickTopY ?: candle.bodyTopY
+            val bottom = candle.lowerWickBottomY ?: candle.bodyBottomY
+
+            // Do not extrapolate beyond the calibrated visible price-axis labels.
+            if (top < calibration.topY || bottom > calibration.bottomY ||
+                candle.bodyTopY < calibration.topY || candle.bodyBottomY > calibration.bottomY
+            ) return@mapNotNull null
+
+            val bodyTopPrice = calibration.priceAt(candle.bodyTopY.toFloat())
+            val bodyBottomPrice = calibration.priceAt(candle.bodyBottomY.toFloat())
+            val endpointA = calibration.priceAt(top.toFloat())
+            val endpointB = calibration.priceAt(bottom.toFloat())
+            val high = maxOf(endpointA, endpointB)
+            val low = minOf(endpointA, endpointB)
+            if (!listOf(bodyTopPrice, bodyBottomPrice, high, low).all { it.isFinite() } ||
+                high <= low
+            ) return@mapNotNull null
+
+            CandlePriceCandidate(
+                centerX = candle.centerX,
+                bodyTopPrice = bodyTopPrice,
+                bodyBottomPrice = bodyBottomPrice,
+                estimatedHigh = high,
+                estimatedLow = low,
+                bullishColor = candle.bullishColor,
+                bearishColor = candle.bearishColor
+            )
+        }
+    }
+}
