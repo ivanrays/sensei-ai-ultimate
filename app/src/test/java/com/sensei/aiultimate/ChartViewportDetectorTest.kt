@@ -41,5 +41,33 @@ class ChartViewportDetectorTest {
         assertNotNull(viewport)
         assert(viewport!!.right > viewport.left)
         assert(viewport.bottom > viewport.top)
+        assert(viewport.left >= (480 * 0.06f).toInt())
+        assert(viewport.right <= (480 * 0.94f).toInt())
+        assert(viewport.top >= (800 * 0.08f).toInt())
+        assert(viewport.bottom <= (800 * 0.84f).toInt())
+    }
+
+    @Test
+    fun rejectsOnlyFourSeparatedColoredBars() {
+        val viewport = ChartViewportDetector.detect(480, 800) { x, y ->
+            var result = background
+            for (index in 0 until 4) {
+                val candleX = 90 + index * 55
+                if (x in candleX..candleX + 5 && y in 250..330) {
+                    result = if (index % 2 == 0) green else red
+                    break
+                }
+            }
+            result
+        }
+        assertNull(viewport)
+    }
+
+    @Test
+    fun rejectsNarrowActivityThatDoesNotSpanPlotWidth() {
+        val viewport = ChartViewportDetector.detect(480, 800) { x, y ->
+            if (x in 180..220 && y in 180..620 && (x % 5 == 0)) green else background
+        }
+        assertNull(viewport)
     }
 }
