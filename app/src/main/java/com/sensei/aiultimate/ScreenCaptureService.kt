@@ -29,6 +29,7 @@ class ScreenCaptureService : Service() {
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_DATA = "projection_data"
         const val ACTION_FRAME_DIAGNOSTICS = "com.sensei.aiultimate.FRAME_DIAGNOSTICS"
+        const val ACTION_ANALYZE_NOW = "com.sensei.aiultimate.ANALYZE_NOW"
         const val EXTRA_DIAGNOSTIC_MESSAGE = "diagnostic_message"
         private const val CHANNEL_ID = "sensei_capture"
         private const val SIGNAL_CHANNEL_ID = "sensei_signals"
@@ -41,11 +42,16 @@ class ScreenCaptureService : Service() {
     private var imageReader: ImageReader? = null
     private var captureThread: HandlerThread? = null
     private var captureHandler: Handler? = null
-    private var lastAnalysisAt = 0L
+    @Volatile private var analysisRequested = false
     private var lastOcrAt = 0L
     private var ocrInFlight = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_ANALYZE_NOW) {
+            analysisRequested = true
+            publishDiagnostic("Запрос принят — анализирую следующий кадр экрана")
+            return START_NOT_STICKY
+        }
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
 
@@ -91,9 +97,8 @@ class ScreenCaptureService : Service() {
             imageReader?.setOnImageAvailableListener({ reader ->
                 val image = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
                 try {
-                    val now = System.currentTimeMillis()
-                    if (now - lastAnalysisAt >= 1200L) {
-                        lastAnalysisAt = now
+                    if (analysisRequested) {
+                        analysisRequested = false
                         analyzeImage(image)
                     }
                 } catch (_: Exception) {
@@ -353,15 +358,26 @@ class ScreenCaptureService : Service() {
         return if (Build.VERSION.SDK_INT >= 26) {
             Notification.Builder(this, CHANNEL_ID)
                 .setContentTitle("SENSEI AI ULTIMATE")
-                .setContentText("Захват экрана активен")
+                .setContentText("Нажми «АНАЛИЗИРОВАТЬ» на экране графика")
                 .setSmallIcon(android.R.drawable.ic_menu_view)
+                .addAction(
+                    android.R.drawable.ic_menu_search,
+                    "АНАЛИЗИРОВАТЬ",
+                    PendingIntent.getService(
+                        this,
+                        733,
+                        Intent(this, ScreenCaptureService::class.java).setAction(ACTION_ANALYZE_NOW),
+                        PendingIntent.FLAG_UPDATE_CURRENT or
+                            (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
+                    )
+                )
                 .setOngoing(true)
                 .build()
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
                 .setContentTitle("SENSEI AI ULTIMATE")
-                .setContentText("Захват экрана активен")
+                .setContentText("Захват экрана активен — анализ по запросу")
                 .setSmallIcon(android.R.drawable.ic_menu_view)
                 .build()
         }
