@@ -41,4 +41,29 @@ class MarketStructureAnalyzerTest {
         }
         assertNull(MarketStructureAnalyzer.suggestExpiry(candles, 120).seconds)
     }
+
+    @Test
+    fun identifiesImpulseCandidateOnlyWithExpansionAndFollowThrough() {
+        val candles = MutableList(18) {
+            Candle(open = 1.0, high = 1.002, low = 0.999, close = 1.001)
+        }
+        candles += Candle(open = 1.0, high = 1.004, low = 0.999, close = 1.003)
+        candles += Candle(open = 1.003, high = 1.013, low = 1.002, close = 1.012)
+
+        val result = MarketStructureAnalyzer.analyze(candles)
+        assertTrue(result.notes.any { it.contains("Кандидат бычьего импульса") })
+    }
+
+    @Test
+    fun doesNotCallLargeWickAnImpulseWithoutSubstantialBody() {
+        val candles = MutableList(18) {
+            Candle(open = 1.0, high = 1.002, low = 0.999, close = 1.001)
+        }
+        candles += Candle(open = 1.0, high = 1.004, low = 0.999, close = 1.003)
+        candles += Candle(open = 1.003, high = 1.014, low = 1.002, close = 1.004)
+
+        val result = MarketStructureAnalyzer.analyze(candles)
+        assertFalse(result.notes.any { it.contains("Кандидат бычьего импульса") })
+    }
+
 }
