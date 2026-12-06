@@ -89,8 +89,12 @@ object MarketStructureAnalyzer {
         val body = abs(last.close - last.open)
         val lowerWick = min(last.open, last.close) - last.low
         val upperWick = last.high - max(last.open, last.close)
-        val bullishRejection = lastRange > 0.0 && lowerWick / lastRange >= 0.45 && body / lastRange <= 0.45
-        val bearishRejection = lastRange > 0.0 && upperWick / lastRange >= 0.45 && body / lastRange <= 0.45
+        // A balanced doji with similar upper/lower wicks is not directional rejection.
+        // Require one wick to dominate the opposite wick before counting confluence.
+        val bullishRejection = lastRange > 0.0 && lowerWick / lastRange >= 0.45 &&
+            body / lastRange <= 0.45 && lowerWick >= upperWick * 1.25
+        val bearishRejection = lastRange > 0.0 && upperWick / lastRange >= 0.45 &&
+            body / lastRange <= 0.45 && upperWick >= lowerWick * 1.25
 
         val notes = mutableListOf<String>()
         notes += when (trend) {
