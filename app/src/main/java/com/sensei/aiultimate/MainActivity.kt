@@ -28,7 +28,7 @@ class MainActivity : Activity() {
             val message = intent?.getStringExtra(ScreenCaptureService.EXTRA_DIAGNOSTIC_MESSAGE)
             if (!message.isNullOrBlank() && ::status.isInitialized) {
                 status.text = "АНАЛИЗ КАДРА: $message"
-                updateSignalCard(message)
+                if (message.contains("СИГНАЛ:")) updateSignalCard(message, System.currentTimeMillis())
             }
         }
     }
@@ -52,7 +52,13 @@ class MainActivity : Activity() {
         if (!saved.isNullOrBlank()) {
             val ageSeconds = ((System.currentTimeMillis() - savedAt).coerceAtLeast(0L) / 1000L)
             status.text = "ПОСЛЕДНЯЯ ДИАГНОСТИКА (${ageSeconds} сек. назад): $saved"
-            updateSignalCard(saved)
+        }
+        val savedSignal = prefs.getString("latest_signal", null)
+        val signalAt = prefs.getLong("latest_signal_time", 0L)
+        if (!savedSignal.isNullOrBlank() && signalAt > 0L) {
+            updateSignalCard(savedSignal, signalAt)
+        } else {
+            showNoTrade("NO TRADE — ожидаю первое распознавание Footprint")
         }
     }
 
@@ -178,23 +184,30 @@ class MainActivity : Activity() {
     }
 
 
-    private fun updateSignalCard(message: String) {
+    private fun updateSignalCard(message: String, signalAt: Long) {
         if (!::signalStatus.isInitialized) return
         val start = message.indexOf("СИГНАЛ:")
-        if (start < 0) {
-            signalStatus.text = "NO TRADE — ожидаю проверенные данные Footprint"
-            signalStatus.setBackgroundColor(Color.rgb(38, 48, 65))
+        if (start < 0) return
+        val ageSeconds = ((System.currentTimeMillis() - signalAt).coerceAtLeast(0L) / 1000L)
+        if (ageSeconds > 15L) {
+            showNoTrade("NO TRADE — сигнал устарел (${ageSeconds} сек.). Нужны новые данные")
             return
         }
         val end = message.indexOf(" | ", start)
         val signal = if (end > start) message.substring(start, end) else message.substring(start)
-        signalStatus.text = signal
+        signalStatus.text = "$signal\\nОбновлено: ${ageSeconds} сек. назад"
         val bg = when {
             signal.contains("CALL") -> Color.rgb(13, 92, 67)
             signal.contains("PUT") -> Color.rgb(132, 43, 48)
             else -> Color.rgb(38, 48, 65)
         }
         signalStatus.setBackgroundColor(bg)
+    }
+
+    private fun showNoTrade(message: String) {
+        if (!::signalStatus.isInitialized) return
+        signalStatus.text = message
+        signalStatus.setBackgroundColor(Color.rgb(38, 48, 65))
     }
 
     private fun matchWrap() = LinearLayout.LayoutParams(
