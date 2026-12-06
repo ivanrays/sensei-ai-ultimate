@@ -5,7 +5,7 @@ Android-first on-screen chart-analysis prototype.
 ## Implemented
 - Android MediaProjection screen capture with user consent.
 - Foreground service and live frame diagnostics.
-- First-pass visual detection of colored candle-body candidates, spacing/height geometry, and tentative neutral-pixel wick candidates.
+- First-pass visual detection of colored candle-body candidates, spacing/height geometry, and tentative neutral-pixel wick candidates; wick pixels must cross the candle center and remain narrow to reject broad horizontal grid lines.
 - OCR scan of the right-side price-axis strip; a linear pixel-to-price calibration is accepted only with at least three monotonic labels and a bounded fit residual.
 - Per-candle pixel geometry candidates (body boundaries and tentative wick endpoints) mapped through the validated axis calibration without extrapolating outside its visible range.
 - A conservative provisional OHLC candidate reconstructor that requires an unambiguous candle color, both detected wick endpoints, valid price bounds, unique candle positions, and at least 80% accepted candidates (minimum five).
