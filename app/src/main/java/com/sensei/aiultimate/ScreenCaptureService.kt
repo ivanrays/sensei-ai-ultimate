@@ -6,9 +6,11 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.Image
 import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
@@ -18,11 +20,14 @@ import android.os.IBinder
 import android.os.Looper
 import android.util.DisplayMetrics
 import android.view.WindowManager
+import java.nio.ByteBuffer
 
 class ScreenCaptureService : Service() {
     companion object {
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_DATA = "projection_data"
+        const val ACTION_FRAME_DIAGNOSTICS = "com.sensei.aiultimate.FRAME_DIAGNOSTICS"
+        const val EXTRA_DIAGNOSTIC_MESSAGE = "diagnostic_message"
         private const val CHANNEL_ID = "sensei_capture"
         private const val NOTIFICATION_ID = 731
     }
@@ -30,6 +35,7 @@ class ScreenCaptureService : Service() {
     private var projection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
+    private var lastAnalysisAt = 0L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         createNotificationChannel()
@@ -67,10 +73,16 @@ class ScreenCaptureService : Service() {
                 2
             )
             imageReader?.setOnImageAvailableListener({ reader ->
-                val image = reader.acquireLatestImage()
-                if (image != null) {
-                    // Frame acquisition is verified here. Visual interpretation is deliberately
-                    // not guessed: the next module will decode chart pixels and validate them.
+                val image = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
+                try {
+                    val now = System.currentTimeMillis()
+                    if (now - lastAnalysisAt >= 1200L) {
+                        lastAnalysisAt = now
+                        analyzeImage(image)
+                    }
+                } catch (_: Exception) {
+                    publishDiagnostic("Не удалось прочитать кадр. Перезапусти захват экрана.")
+                } finally {
                     image.close()
                 }
             }, Handler(Looper.getMainLooper()))
@@ -86,10 +98,42 @@ class ScreenCaptureService : Service() {
                 Handler(Looper.getMainLooper())
             )
         } catch (_: Exception) {
+            publishDiagnostic("Ошибка запуска захвата экрана")
             releaseCapture()
             stopSelf()
         }
         return START_NOT_STICKY
+    }
+
+    private fun analyzeImage(image: Image) {
+        val plane = image.planes.firstOrNull() ?: return
+        val pixelStride = plane.pixelStride
+        val rowStride = plane.rowStride
+        if (pixelStride <= 0 || rowStride <= 0) return
+
+        val paddedWidth = rowStride / pixelStride
+        val buffer: ByteBuffer = plane.buffer
+        buffer.rewind()
+        val fullBitmap = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
+        fullBitmap.copyPixelsFromBuffer(buffer)
+        val frame = Bitmap.createBitmap(fullBitmap, 0, 0, image.width, image.height)
+        fullBitmap.recycle()
+
+        val result = FrameAnalyzer.inspect(frame)
+        frame.recycle()
+        publishDiagnostic(
+            "${result.message} | ${result.width}×${result.height} | " +
+                "контраст ${"%.1f".format(result.contrast)} | " +
+                "красные ${(result.redLikeRatio * 100).toInt()}% / " +
+                "зелёные ${(result.greenLikeRatio * 100).toInt()}%"
+        )
+    }
+
+    private fun publishDiagnostic(message: String) {
+        sendBroadcast(Intent(ACTION_FRAME_DIAGNOSTICS).apply {
+            setPackage(packageName)
+            putExtra(EXTRA_DIAGNOSTIC_MESSAGE, message)
+        })
     }
 
     private fun buildNotification(): Notification {
