@@ -162,10 +162,14 @@ class ScreenCaptureService : Service() {
                     if (ocr.deltaHeader) "Delta/CVD" else null,
                     if (ocr.volumeHeader) "Volume" else null
                 )
+                // Screen OCR currently cannot prove the true Bid/Ask side assignment,
+                // trade aggressor, or exchange-level volume source. Keep directional alerts
+                // disabled until a validated feed/parser is available; retain diagnostics.
                 val signalText = when {
                     ocr.liveDataPaused -> "СИГНАЛ: NO TRADE — поток данных остановлен"
                     ocr.pairedBarSummaries.size < 3 -> "СИГНАЛ: NO TRADE — распознано меньше 3 Footprint-баров"
-                    else -> assessFootprintSignal(ocr.pairedBarSummaries)
+                    else -> "СИГНАЛ: NO TRADE — Footprint OCR пока диагностический; " +
+                        "направление Bid/Ask и источник объёма не подтверждены"
                 }
                 val barDetails = if (ocr.liveDataPaused) {
                     " | РАСЧЁТЫ ЗАБЛОКИРОВАНЫ: LIVE DATA PAUSED"
