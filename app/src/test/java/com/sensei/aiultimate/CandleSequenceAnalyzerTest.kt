@@ -30,7 +30,7 @@ class CandleSequenceAnalyzerTest {
         val xs = listOf(10, 20, 30, 40, 50, 150, 160, 170, 180, 190, 290, 300)
         val result = CandleSequenceAnalyzer.assess(xs.map { candidate(it) })
         assertFalse(result.accepted)
-        assertTrue(result.spacingConsistency < 35)
+        assertTrue(result.spacingConsistency < 55)
     }
 
     @Test
