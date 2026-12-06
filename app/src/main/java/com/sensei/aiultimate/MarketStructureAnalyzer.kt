@@ -1,0 +1,127 @@
+package com.sensei.aiultimate
+
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+
+enum class MarketTrend { UPTREND, DOWNTREND, RANGE, UNCLEAR }
+
+data class MarketStructureSnapshot(
+    val trend: MarketTrend,
+    val swingHighs: List<Double>,
+    val swingLows: List<Double>,
+    val support: Double?,
+    val resistance: Double?,
+    val atr: Double,
+    val lastRangeToAtr: Double,
+    val bullishRejection: Boolean,
+    val bearishRejection: Boolean,
+    val notes: List<String>
+)
+
+data class ExpirySuggestion(
+    val seconds: Int?,
+    val explanation: String
+)
+
+/**
+ * Market-structure calculations for verified OHLC candles only.
+ * This module does not read pixels or fabricate prices from a screenshot.
+ */
+object MarketStructureAnalyzer {
+    fun analyze(input: List<Candle>): MarketStructureSnapshot {
+        val candles = input.takeLast(120)
+        if (candles.size < 12 || candles.any { !it.isValid() }) {
+            return MarketStructureSnapshot(
+                MarketTrend.UNCLEAR, emptyList(), emptyList(), null, null,
+                0.0, 0.0, false, false,
+                listOf("Недостаточно проверенных OHLC: нужно минимум 12 корректных свечей")
+            )
+        }
+
+        val highs = mutableListOf<Double>()
+        val lows = mutableListOf<Double>()
+        for (i in 2 until candles.lastIndex - 1) {
+            val c = candles[i]
+            if (c.high > candles[i - 1].high && c.high > candles[i - 2].high &&
+                c.high >= candles[i + 1].high && c.high >= candles[i + 2].high) highs += c.high
+            if (c.low < candles[i - 1].low && c.low < candles[i - 2].low &&
+                c.low <= candles[i + 1].low && c.low <= candles[i + 2].low) lows += c.low
+        }
+
+        val recentHighs = highs.takeLast(3)
+        val recentLows = lows.takeLast(3)
+        val higherHighs = recentHighs.size >= 2 && recentHighs.zipWithNext().all { it.second > it.first }
+        val lowerHighs = recentHighs.size >= 2 && recentHighs.zipWithNext().all { it.second < it.first }
+        val higherLows = recentLows.size >= 2 && recentLows.zipWithNext().all { it.second > it.first }
+        val lowerLows = recentLows.size >= 2 && recentLows.zipWithNext().all { it.second < it.first }
+
+        val trend = when {
+            higherHighs && higherLows -> MarketTrend.UPTREND
+            lowerHighs && lowerLows -> MarketTrend.DOWNTREND
+            recentHighs.size >= 2 && recentLows.size >= 2 -> MarketTrend.RANGE
+            else -> MarketTrend.UNCLEAR
+        }
+
+        val trueRanges = candles.zipWithNext().takeLast(14).map { (previous, current) ->
+            max(current.high - current.low, max(
+                abs(current.high - previous.close),
+                abs(current.low - previous.close)
+            ))
+        }
+        val atr = trueRanges.average().takeIf { it.isFinite() } ?: 0.0
+        val last = candles.last()
+        val lastRange = last.high - last.low
+        val rangeRatio = if (atr > 0.0) lastRange / atr else 0.0
+        val body = abs(last.close - last.open)
+        val lowerWick = min(last.open, last.close) - last.low
+        val upperWick = last.high - max(last.open, last.close)
+        val bullishRejection = lastRange > 0.0 && lowerWick / lastRange >= 0.45 && body / lastRange <= 0.45
+        val bearishRejection = lastRange > 0.0 && upperWick / lastRange >= 0.45 && body / lastRange <= 0.45
+
+        val notes = mutableListOf<String>()
+        notes += when (trend) {
+            MarketTrend.UPTREND -> "Структура HH/HL: повышающиеся максимумы и минимумы"
+            MarketTrend.DOWNTREND -> "Структура LH/LL: понижающиеся максимумы и минимумы"
+            MarketTrend.RANGE -> "Структура смешанная: вероятный диапазон"
+            MarketTrend.UNCLEAR -> "Структура свингов пока не подтверждена"
+        }
+        if (bullishRejection) notes += "У последней свечи длинная нижняя тень: возможное отвержение более низких цен"
+        if (bearishRejection) notes += "У последней свечи длинная верхняя тень: возможное отвержение более высоких цен"
+        if (rangeRatio > 2.2) notes += "Последний диапазон необычно велик относительно ATR"
+        if (rangeRatio < 0.35) notes += "Последний диапазон очень мал относительно ATR"
+
+        return MarketStructureSnapshot(
+            trend, highs, lows, lows.lastOrNull(), highs.lastOrNull(),
+            atr, rangeRatio, bullishRejection, bearishRejection, notes
+        )
+    }
+
+    /**
+     * Conservative duration hint for binary expiry research, not a prediction.
+     * Only suggests a horizon when at least 40 verified candles and a clear trend exist.
+     */
+    fun suggestExpiry(input: List<Candle>, timeframeSeconds: Int): ExpirySuggestion {
+        if (timeframeSeconds !in setOf(60, 180, 300, 900)) {
+            return ExpirySuggestion(null, "Таймфрейм не поддерживается или не подтверждён")
+        }
+        if (input.size < 40 || input.takeLast(120).any { !it.isValid() }) {
+            return ExpirySuggestion(null, "Нет 40 проверенных OHLC-свечей — экспирация не рассчитывается")
+        }
+        val structure = analyze(input)
+        if (structure.trend == MarketTrend.UNCLEAR || structure.trend == MarketTrend.RANGE) {
+            return ExpirySuggestion(null, "Нет направленной структуры — лучше NO TRADE")
+        }
+        if (structure.lastRangeToAtr > 2.2 || structure.lastRangeToAtr < 0.35) {
+            return ExpirySuggestion(null, "Последняя свеча аномальна относительно ATR — экспирация не предлагается")
+        }
+        val multiplier = when (structure.trend) {
+            MarketTrend.UPTREND, MarketTrend.DOWNTREND -> 2
+            else -> return ExpirySuggestion(null, "Структура не подтверждена")
+        }
+        return ExpirySuggestion(
+            timeframeSeconds * multiplier,
+            "Ориентир 2 свечи выбранного таймфрейма; это не гарантия и не команда на вход"
+        )
+    }
+}
