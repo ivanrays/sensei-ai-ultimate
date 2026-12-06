@@ -34,6 +34,7 @@ object OhlcCandidateReconstructor {
             val isBullish = candidate.bullishColor == true && candidate.bearishColor != true
             val isBearish = candidate.bearishColor == true && candidate.bullishColor != true
             if (!isBullish && !isBearish) return@mapNotNull null
+            if (!candidate.upperWickDetected || !candidate.lowerWickDetected) return@mapNotNull null
 
             val bodyHigh = maxOf(candidate.bodyTopPrice, candidate.bodyBottomPrice)
             val bodyLow = minOf(candidate.bodyTopPrice, candidate.bodyBottomPrice)
