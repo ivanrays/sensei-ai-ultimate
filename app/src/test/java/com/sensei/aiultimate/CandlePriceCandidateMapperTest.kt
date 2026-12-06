@@ -52,4 +52,50 @@ class CandlePriceCandidateMapperTest {
         )
         assertTrue(CandlePriceCandidateMapper.map(listOf(geometry), calibration).isEmpty())
     }
+
+    @Test
+    fun rejectsMalformedBodyGeometry() {
+        val geometry = CandlePixelGeometry(
+            centerX = 220,
+            bodyTopY = 260,
+            bodyBottomY = 220,
+            upperWickTopY = 200,
+            lowerWickBottomY = 280,
+            bullishColor = true,
+            bearishColor = null,
+            bodyHeightPixels = 41
+        )
+        assertTrue(CandlePriceCandidateMapper.map(listOf(geometry), calibration).isEmpty())
+    }
+
+    @Test
+    fun rejectsConflictingCandleColors() {
+        val geometry = CandlePixelGeometry(
+            centerX = 220,
+            bodyTopY = 220,
+            bodyBottomY = 260,
+            upperWickTopY = 200,
+            lowerWickBottomY = 280,
+            bullishColor = true,
+            bearishColor = true,
+            bodyHeightPixels = 41
+        )
+        assertTrue(CandlePriceCandidateMapper.map(listOf(geometry), calibration).isEmpty())
+    }
+
+    @Test
+    fun rejectsWickEndpointInsideCandleBody() {
+        val geometry = CandlePixelGeometry(
+            centerX = 220,
+            bodyTopY = 220,
+            bodyBottomY = 260,
+            upperWickTopY = 230,
+            lowerWickBottomY = 280,
+            bullishColor = true,
+            bearishColor = null,
+            bodyHeightPixels = 41
+        )
+        assertTrue(CandlePriceCandidateMapper.map(listOf(geometry), calibration).isEmpty())
+    }
+
 }
