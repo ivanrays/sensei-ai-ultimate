@@ -126,7 +126,7 @@ object MarketStructureAnalyzer {
                 breakoutIndex != null && candles.lastIndex > breakoutIndex &&
                     last.low <= level + retestTolerance &&
                     last.low >= level - retestTolerance &&
-                    last.close > level
+                    last.close > level && last.close > last.open
             }
             if (bullishRetest) {
                 notes += "Возможный успешный ретест сопротивления: пробой закрытием выше ранее подтверждённого уровня, возврат к уровню и закрытие снова выше; нужно наблюдать дальнейшее удержание"
@@ -140,7 +140,7 @@ object MarketStructureAnalyzer {
                 breakdownIndex != null && candles.lastIndex > breakdownIndex &&
                     last.high >= level - retestTolerance &&
                     last.high <= level + retestTolerance &&
-                    last.close < level
+                    last.close < level && last.close < last.open
             }
             if (bearishRetest) {
                 notes += "Возможный успешный ретест поддержки снизу: пробой закрытием ниже ранее подтверждённого уровня, возврат к уровню и закрытие снова ниже; нужно наблюдать дальнейшее удержание"
