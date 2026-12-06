@@ -227,44 +227,6 @@ class ScreenCaptureService : Service() {
     }
 
  
-    /**
-     * Conservative, preliminary screen-OCR signal. It is intentionally not a win-probability
-     * estimate: only parsed Bid/Ask rows are considered, and ambiguous/incomplete data abstains.
-     */
-    private fun assessFootprintSignal(summaries: List<String>): String {
-        val pattern = Regex(
-            """Bid\s+(\d+)\s+\|\s+Ask\s+(\d+)\s+\|\s+Delta\s+(-?\d+)\s+\|\s+CVD видимых баров\s+(-?\d+).*?Ask-imb\s+(\d+)\s*/\s*Bid-imb\s+(\d+)"""
-        )
-        data class Bar(val bid: Long, val ask: Long, val delta: Long, val askImb: Int, val bidImb: Int)
-        val bars = summaries.mapNotNull { line ->
-            val m = pattern.find(line) ?: return@mapNotNull null
-            try {
-                Bar(m.groupValues[1].toLong(), m.groupValues[2].toLong(),
-                    m.groupValues[3].toLong(), m.groupValues[5].toInt(), m.groupValues[6].toInt())
-            } catch (_: Exception) { null }
-        }
-        if (bars.size < 3) {
-            return "СИГНАЛ: NO TRADE — не удалось надёжно разобрать минимум 3 бара Bid/Ask"
-        }
-        val positive = bars.count { it.delta > 0 }
-        val negative = bars.count { it.delta < 0 }
-        val askStacked = bars.count { it.askImb >= 3 }
-        val bidStacked = bars.count { it.bidImb >= 3 }
-        val totalDelta = bars.sumOf { it.delta }
-        val required = kotlin.math.ceil(bars.size * 0.67).toInt()
-        return when {
-            positive >= required && totalDelta > 0 && askStacked >= 2 ->
-                "СИГНАЛ: ПРЕДВАРИТЕЛЬНЫЙ CALL — положительная Delta преобладает, " +
-                    "Ask stacked imbalance найден минимум в 2 барах. Требуется подтверждение движением цены."
-            negative >= required && totalDelta < 0 && bidStacked >= 2 ->
-                "СИГНАЛ: ПРЕДВАРИТЕЛЬНЫЙ PUT — отрицательная Delta преобладает, " +
-                    "Bid stacked imbalance найден минимум в 2 барах. Требуется подтверждение движением цены."
-            else ->
-                "СИГНАЛ: NO TRADE — Delta и stacked imbalance не дают согласованного направления " +
-                    "(баров: ${bars.size}, Delta суммарно: ${totalDelta})"
-        }
-    }
-
     private fun publishDiagnostic(message: String) {
         val now = System.currentTimeMillis()
         val prefs = getSharedPreferences("sensei_diagnostics", MODE_PRIVATE)
@@ -285,8 +247,8 @@ class ScreenCaptureService : Service() {
     }
 
     /**
-     * Sends a throttled heads-up only for preliminary OCR imbalance decisions.
-     * The alert explicitly says price confirmation is missing and is not an entry instruction.
+     * Reserved for a future validated order-flow path. The current screen OCR pipeline
+     * emits NO TRADE only, so this method intentionally produces no directional alerts.
      */
     private fun notifyPreliminarySignal(signal: String) {
         val direction = when {
