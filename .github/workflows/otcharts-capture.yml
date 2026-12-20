@@ -1,6 +1,9 @@
 name: Capture OTCharts
 
 on:
+  push:
+    branches:
+      - otcharts-capture-tool
   workflow_dispatch:
     inputs:
       duration_seconds:
