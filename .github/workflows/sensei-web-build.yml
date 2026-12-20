@@ -1,0 +1,26 @@
+name: SENSEI Web Platform
+on:
+  push:
+    branches: [sensei-mobile-web-platform]
+    paths:
+      - 'web-platform/**'
+      - '.github/workflows/sensei-web-build.yml'
+  pull_request:
+    paths:
+      - 'web-platform/**'
+      - '.github/workflows/sensei-web-build.yml'
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web-platform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web-platform/package.json
+      - run: npm install
+      - run: npm run build
