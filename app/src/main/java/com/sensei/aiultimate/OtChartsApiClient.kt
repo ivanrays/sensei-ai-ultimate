@@ -76,12 +76,17 @@ class OtChartsApiClient {
                 }
             }.sortedBy { it.timestamp }
 
-            if (candles.size < 40) {
+            // Pocket Option candle timestamps use its clock (UTC+2). Exclude
+            // the still-forming bar so a changing candle cannot drive the signal.
+            val brokerNow = System.currentTimeMillis() / 1000L + 7_200L
+            val closedCandles = candles.filter { it.timestamp + timeframeSeconds <= brokerNow }
+
+            if (closedCandles.size < 40) {
                 throw IllegalStateException(
-                    "Получено только ${candles.size} корректных свечей. Для оценки нужно минимум 40."
+                    "Получено только ${closedCandles.size} закрытых корректных свечей. Для оценки нужно минимум 40."
                 )
             }
-            return candles
+            return closedCandles
         } finally {
             connection.disconnect()
         }
