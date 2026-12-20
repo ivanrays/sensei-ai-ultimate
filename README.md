@@ -36,3 +36,11 @@ Run `./gradlew testDebugUnitTest` and `./gradlew assembleDebug`, or use the **Bu
 - Only visible on-screen chart history can be analyzed.
 - Forex spot volume is fragmented by venue; any volume/order-flow metric must identify its source.
 - No win rate or profit is guaranteed. Validate on historical and live demo data before considering real-money use.
+
+## OTCharts API integration (read-only)
+- Added a native HTTPS client for `GET /v1/candles` using an OTCharts Bearer API key.
+- The app can request up to 120 candles for EURUSD_otc (or another supported symbol) at 1m, 3m, 5m or 15m and pass validated OHLC to the existing rule-based engine.
+- Chart timeframe is selected independently from the expiry hint; the current research heuristic suggests two chart candles only when market structure and volatility checks pass.
+- The API key is entered at runtime, masked, not written to SharedPreferences, and not logged. Do not share it in chat or commit it to source control.
+- The free OTCharts tier currently documents historical REST access but no live stream. This integration is a manual candle refresh, not a real-time feed and not automatic execution.
+- A directional assessment is experimental and is not a win probability or guarantee. Validate on demo data before any real-money use.
