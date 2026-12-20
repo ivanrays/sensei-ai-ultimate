@@ -291,7 +291,12 @@ def main():
             write_jsonl(errors_file, {"kind":"navigation","message":str(e)[:1500]})
         finally:
             try:
-                events = page.evaluate("() => window.__otCaptureEvents || []")
+                events = page.evaluate("""() => {
+                  const a = window.__otCaptureEvents || [];
+                  const n = window.__otCaptureFlushed || 0;
+                  window.__otCaptureFlushed = a.length;
+                  return a.slice(n);
+                }""")
                 for ev in events:
                     write_jsonl(events_file, ev)
             except Exception:
