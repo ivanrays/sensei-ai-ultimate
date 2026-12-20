@@ -14,6 +14,10 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.Button
+import android.widget.EditText
+import android.widget.Spinner
+import android.widget.ArrayAdapter
+import android.text.InputType
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -23,6 +27,9 @@ class MainActivity : Activity() {
     private val captureRequest = 4101
     private lateinit var status: TextView
     private lateinit var signalStatus: TextView
+    private lateinit var apiKeyInput: EditText
+    private lateinit var symbolInput: EditText
+    private lateinit var timeframeInput: Spinner
     private var receiverRegistered = false
 
     private val diagnosticsReceiver = object : BroadcastReceiver() {
@@ -109,6 +116,49 @@ class MainActivity : Activity() {
         }
         root.addView(subtitle, matchWrap())
 
+        val apiTitle = TextView(this).apply {
+            text = "ИСТОЧНИК ДАННЫХ OTCHARTS"
+            textSize = 14f
+            setTextColor(Color.rgb(80, 210, 190))
+            setPadding(0, 4, 0, 8)
+        }
+        root.addView(apiTitle, matchWrap())
+
+        apiKeyInput = EditText(this).apply {
+            hint = "API-ключ OTCharts (otc_live_...)"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine(true)
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.GRAY)
+        }
+        root.addView(apiKeyInput, matchWrap())
+
+        symbolInput = EditText(this).apply {
+            setText("EURUSD_otc")
+            hint = "Инструмент, например EURUSD_otc"
+            inputType = InputType.TYPE_CLASS_TEXT
+            setSingleLine(true)
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.GRAY)
+        }
+        root.addView(symbolInput, matchWrap())
+
+        timeframeInput = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_spinner_dropdown_item,
+                listOf("График 1 минута", "График 3 минуты", "График 5 минут", "График 15 минут")
+            )
+        }
+        root.addView(timeframeInput, matchWrap())
+
+        val apiAnalyze = Button(this).apply {
+            text = "ЗАГРУЗИТЬ СВЕЧИ И АНАЛИЗИРОВАТЬ"
+            isAllCaps = false
+            setOnClickListener { fetchAndAnalyzeApiCandles() }
+        }
+        root.addView(apiAnalyze, matchWrap())
+
         val start = Button(this).apply {
             text = "ПОДКЛЮЧИТЬ ЗАХВАТ ЭКРАНА"
             setOnClickListener { requestScreenCapture() }
@@ -173,6 +223,61 @@ class MainActivity : Activity() {
         root.addView(info, matchWrap())
         val scroll = ScrollView(this).apply { addView(root) }
         setContentView(scroll)
+    }
+
+    private fun fetchAndAnalyzeApiCandles() {
+        val key = apiKeyInput.text.toString().trim()
+        val symbol = symbolInput.text.toString().trim()
+        val timeframeSeconds = when (timeframeInput.selectedItemPosition) {
+            1 -> 180
+            2 -> 300
+            3 -> 900
+            else -> 60
+        }
+        if (key.isBlank() || symbol.isBlank()) {
+            status.text = "Введи API-ключ OTCharts и символ пары."
+            return
+        }
+        status.text = "Запрашиваю 120 свечей OTCharts… Ключ не сохраняется."
+        Thread {
+            try {
+                val candles = OtChartsApiClient().fetchCandles(
+                    apiKey = key,
+                    symbol = symbol,
+                    timeframeSeconds = timeframeSeconds,
+                    limit = 120
+                )
+                val assessment = SignalEngine.assess(candles)
+                val structure = MarketStructureAnalyzer.analyze(candles)
+                val expiry = MarketStructureAnalyzer.suggestExpiry(candles, timeframeSeconds)
+                runOnUiThread {
+                    val direction = when (assessment.decision) {
+                        TradeDecision.CALL -> "CALL / ВВЕРХ"
+                        TradeDecision.PUT -> "PUT / ВНИЗ"
+                        TradeDecision.NO_TRADE -> "NO TRADE"
+                    }
+                    val expiryText = expiry.seconds?.let { "${it / 60} мин." } ?: "не рекомендована"
+                    status.text = "OTCharts: получено ${candles.size} корректных свечей. Таймфрейм графика: ${timeframeSeconds / 60} мин."
+                    signalStatus.text = "ОЦЕНКА НАПРАВЛЕНИЯ: $direction\n" +
+                        "Совпадение факторов: ${assessment.score}/85 (не вероятность выигрыша)\n" +
+                        "Тренд: ${structure.trend}\n" +
+                        "Экспирация: $expiryText\n" +
+                        "${(assessment.reasons + assessment.warnings + listOf(expiry.explanation)).take(5).joinToString("\n")}"
+                    signalStatus.setBackgroundColor(
+                        when (assessment.decision) {
+                            TradeDecision.CALL -> Color.rgb(13, 92, 67)
+                            TradeDecision.PUT -> Color.rgb(132, 43, 48)
+                            TradeDecision.NO_TRADE -> Color.rgb(38, 48, 65)
+                        }
+                    )
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    status.text = "OTCharts: ${error.message ?: "не удалось получить данные"}"
+                    showNoTrade("NO TRADE — нет подтверждённых данных API")
+                }
+            }
+        }.start()
     }
 
     private fun requestScreenCapture() {
