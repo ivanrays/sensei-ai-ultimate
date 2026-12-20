@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   capture:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - name: Check out repository
@@ -45,7 +45,7 @@ jobs:
 
       - name: Capture OTCharts
         run: |
-          python otcharts-capture/capture.py "https://otcharts.com/chart/" --duration "${{ inputs.duration_seconds }}" --out capture
+          python otcharts-capture/capture.py "https://otcharts.com/chart/" --duration "${{ inputs.duration_seconds || '120' }}" --out capture
 
       - name: Upload capture archive
         if: always()
