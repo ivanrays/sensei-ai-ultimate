@@ -47,7 +47,8 @@
         for (const [key, value] of Object.entries(items || {})) {
           const storageKey = PREFIX + area + "." + key;
           const oldValue = readArea(area)[key];
-          if (window.SenseiStorage && typeof window.SenseiStorage.put === "function") window.SenseiStorage.put(area, key, JSON.stringify(value));\n          else localStorage.setItem(storageKey, JSON.stringify(value));
+          if (window.SenseiStorage && typeof window.SenseiStorage.put === "function") window.SenseiStorage.put(area, key, JSON.stringify(value));
+          else localStorage.setItem(storageKey, JSON.stringify(value));
           changes[key] = { oldValue: clone(oldValue), newValue: clone(value) };
         }
         emitStorage(changes, area);
@@ -60,14 +61,20 @@
         for (const key of keys || []) {
           const storageKey = PREFIX + area + "." + key;
           const oldValue = readArea(area)[key];
-          if (window.SenseiStorage && typeof window.SenseiStorage.remove === "function") window.SenseiStorage.remove(area, key);\n          else localStorage.removeItem(storageKey);
+          if (window.SenseiStorage && typeof window.SenseiStorage.remove === "function") window.SenseiStorage.remove(area, key);
+          else localStorage.removeItem(storageKey);
           if (oldValue !== undefined) changes[key] = { oldValue: clone(oldValue) };
         }
         emitStorage(changes, area);
         if (typeof callback === "function") callback();
         return Promise.resolve();
       },
-      clear(callback) {\n        if (window.SenseiStorage && typeof window.SenseiStorage.clear === "function") window.SenseiStorage.clear(area);\n        else return this.remove(Object.keys(readArea(area)), callback);\n        if (typeof callback === "function") callback();\n        return Promise.resolve();\n      }
+      clear(callback) {
+        if (window.SenseiStorage && typeof window.SenseiStorage.clear === "function") window.SenseiStorage.clear(area);
+        else return this.remove(Object.keys(readArea(area)), callback);
+        if (typeof callback === "function") callback();
+        return Promise.resolve();
+      }
     };
   }
 
