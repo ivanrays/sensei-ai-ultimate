@@ -132,7 +132,13 @@ class RobotDashboardActivity : Activity() {
         webChromeClient = WebChromeClient()
         webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String) {
-                if (view === terminal) status.text = "Pocket Option открыт · ожидание авторизации и потока"
+                if (view === terminal && (
+                    status.text.isNullOrBlank() ||
+                    status.text.startsWith("Подготовка") ||
+                    status.text.startsWith("Открываю")
+                )) {
+                    status.text = "Pocket Option открыт · ожидание авторизации и потока"
+                }
             }
         }
     }
