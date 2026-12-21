@@ -198,18 +198,25 @@
     try { resolve(JSON.parse(resultJson)); }
     catch (_) { resolve({ ok: false, error: "INVALID_NATIVE_RESULT" }); }
   };
+  const contentCommandTypes = {
+    CONNECT: "PO_CONNECT", DISCONNECT: "PO_DISCONNECT", SUBSCRIBE: "PO_SUBSCRIBE",
+    TRADE: "PO_TRADE", GET_STATE: "PO_GET_STATE", HISTORY: "PO_HISTORY"
+  };
   window.SenseiRobot = Object.freeze({
     command(command, payload = {}) {
       return new Promise((resolve) => {
         const requestId = "dashboard-" + (++nativeSequence);
         nativePending.set(requestId, resolve);
         try {
-          if (!window.SenseiDashboardNative || typeof window.SenseiDashboardNative.commandRobot !== "function") {
+          if (!window.SenseiDashboardNative || typeof window.SenseiDashboardNative.commandContent !== "function") {
             nativePending.delete(requestId);
             resolve({ ok: false, error: "NATIVE_DASHBOARD_BRIDGE_NOT_ATTACHED" });
             return;
           }
-          window.SenseiDashboardNative.commandRobot(String(command), JSON.stringify(payload || {}), requestId);
+          const type = contentCommandTypes[String(command)] || String(command);
+          window.SenseiDashboardNative.commandContent(
+            JSON.stringify({ type, payload: payload || {} }), requestId
+          );
         } catch (error) {
           nativePending.delete(requestId);
           resolve({ ok: false, error: String(error?.message || error) });
