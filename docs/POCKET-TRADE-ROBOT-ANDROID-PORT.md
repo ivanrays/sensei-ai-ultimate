@@ -89,3 +89,22 @@ These functions are coupled to shared state and messages in the same content scr
 ### Critical runtime finding
 
 The current Android host has two WebViews and a native command router, but the original extension's three execution contexts are not yet fully reproduced. In particular, the original `content.js` isolated-world strategy engine and the `background.js` service-worker message handlers still need an Android-compatible host/runtime. The current Chrome compatibility asset is only a partial shim and must not be described as a complete MV3 runtime.
+
+### Exact message contract extracted from the source
+
+The dashboard emits these broker commands: `PO_CONNECT`, `PO_DISCONNECT`, `PO_ENSURE_TAB_BRIDGE`, `PO_FIND_TAB`, `PO_GET_ACCESS_STATE`, `PO_GET_LAST_STATE`, `PO_GET_LIVE_BROKER_STATS`, `PO_GET_PROFIT_STATS`, `PO_GET_STATE`, `PO_GET_TRADE_LEDGER`, `PO_RELOAD_TAB`, `PO_RESET_PROFIT_STATS`, `PO_RESET_TRADE_LEDGER`, `PO_SUBSCRIBE`, and `PO_TRADE`.
+
+The content controller's own message listener handles `PO_CLEAR_LOG`, `PO_CONNECT`, `PO_DISCONNECT`, `PO_GET_DIAGNOSTICS`, `PO_GET_LIVE_BROKER_STATS`, `PO_GET_STATE`, `PO_HISTORY`, `PO_SUBSCRIBE`, `PO_TRADE`, `PT_ACCESS_NOTIFICATION`, `PT_CLOSE_IN_PAGE_DASHBOARD`, `PT_CONTENT_CAPABILITIES`, `PT_ENGINE_STATUS`, `PT_FORCE_TIMEFRAME_RESUBSCRIBE`, `PT_OPEN_IN_PAGE_DASHBOARD`, `PT_SERVER_BROADCAST`, `PT_SERVER_SIGNAL`, `PT_SHOW_STATUS_BAR`, `PT_SIGNAL_SOCKET_STATUS`, and `PT_TESTER_COLLECT_HISTORY`.
+
+The background worker additionally routes local market-cache operations (`PT_MARKET_CACHE_GET/PUT/CLEAR`, `PT_MARKET_SNAPSHOT`, `PT_CACHE_BRIDGE_STATUS/HEALTH/CANDLES`), trade-access and ledger operations, strategy persistence, tester operations, server-signal subscription, and the original licensing/affiliate/remote-control operations. The latter must remain disabled in SENSEI rather than being silently redirected to the original vendor's endpoints.
+
+### Android implementation order (dependency-correct)
+
+1. Bundle the original dashboard files and preserve their relative paths so the original CSS, translations, icons, and scripts resolve unchanged; apply only a mobile layout/rebrand overlay.
+2. Port the content controller into a dedicated isolated WebView execution context. It cannot safely be merged into the MAIN-world page bridge because that would expose extension-only state to the broker page.
+3. Implement a typed Android message router for the content controller's message families and a persistent local store for strategies, settings, tester history, and trade ledger.
+4. Port only the background-worker functions required by those local message families. Keep vendor licensing, affiliate, remote-control and account endpoints explicitly disabled.
+5. Connect normalized market snapshots from the MAIN-world bridge to the isolated strategy engine; never pass raw auth payloads, cookies, or session tokens to the dashboard or SENSEI Worker.
+6. Enable order execution only after the SENSEI-owned order gate and full DEMO reconciliation tests pass.
+
+This order prevents a misleading UI-only port: the dashboard must not report a strategy, tester, or auto-trade feature as active until its actual engine and message path are present.
