@@ -70,7 +70,9 @@ class PocketTerminalActivity : Activity() {
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
-                    status.text = "Терминал загружен · ожидаю подтверждение авторизации от Pocket Option"
+                    if (status.text.isNullOrBlank() || status.text.startsWith("Подготовка")) {
+                        status.text = "Терминал загружен · ожидаю событие авторизации Pocket Option"
+                    }
                 }
             }
         }
