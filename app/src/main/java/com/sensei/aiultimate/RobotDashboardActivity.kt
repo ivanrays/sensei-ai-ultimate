@@ -64,9 +64,13 @@ class RobotDashboardActivity : Activity() {
         root.addView(nav)
 
         stage = FrameLayout(this)
-        dashboard = WebView(this).apply { configureWebView() }
+        dashboard = WebView(this).apply {
+            configureWebView()
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+        }
         terminal = WebView(this).apply {
             configureWebView()
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
             addJavascriptInterface(
                 SenseiCollectorBridge(this@RobotDashboardActivity) { message ->
                     runOnUiThread { status.text = message }
@@ -111,7 +115,6 @@ class RobotDashboardActivity : Activity() {
         settings.allowContentAccess = true
         settings.userAgentString = settings.userAgentString.replace("; wv", "")
         CookieManager.getInstance().setAcceptCookie(true)
-        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
         webChromeClient = WebChromeClient()
         webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String) {
@@ -147,8 +150,9 @@ class RobotDashboardActivity : Activity() {
             <script src="../robot-android-chrome-compat.js"></script>
             <link rel="stylesheet" href="../robot-dashboard-mobile.css">
         """.trimIndent()
-        val patched = if (Regex("<head[^>]*>", RegexOption.IGNORE_CASE).containsMatchIn(html)) {
-            Regex("<head[^>]*>", RegexOption.IGNORE_CASE).replaceFirst(html) { it.value + bootstrap }
+        val headMatch = Regex("<head[^>]*>", RegexOption.IGNORE_CASE).find(html)
+        val patched = if (headMatch != null) {
+            html.replaceRange(headMatch.range, headMatch.value + bootstrap)
         } else bootstrap + html
         dashboard.loadDataWithBaseURL(
             "file:///android_asset/robot-dashboard/",
