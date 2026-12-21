@@ -28,6 +28,21 @@ The screen image pipeline does **not yet reconstruct verified numeric OHLC price
 
 Footprint OCR and colored-pixel ratios are experimental visual diagnostics. They are not exchange-level order flow, true centralized forex volume, or proof of absorption. The screen OCR path is deliberately prevented from issuing directional CALL/PUT alerts until Bid/Ask mapping, data provenance, and recognition accuracy are validated.
 
+
+## Pocket Option OTC collector (integration added)
+
+The Android app now includes an embedded Pocket Option terminal and a SENSEI market collector adapter derived from the permitted Pocket TRADE ROBOT market-data architecture.
+
+- The collector is injected at document start in the Pocket Option WebView.
+- It observes the terminal's market WebSocket, assembles Socket.IO binary attachments, reads the OTC asset catalogue, and uses a single helper history socket to request pairs sequentially.
+- Only normalized symbol / timestamp / price records are sent to the SENSEI Worker.
+- The collector token is entered once in the app and stored in private app preferences.
+- Pocket Option login remains inside the local WebView. Passwords, cookies, account balances, orders, and auth payloads are not sent to SENSEI. The helper socket uses a local in-memory auth payload to request history from Pocket Option itself.
+
+Open the app and tap **ПОДКЛЮЧИТЬ POCKET OPTION · СБОР КОТИРОВОК**. On first launch, enter the existing `COLLECTOR_INGEST_TOKEN` value from Cloudflare Worker settings, then sign in to Pocket Option in the embedded terminal.
+
+**Validation status:** the Android integration has been added and the JavaScript adapter passes a syntax parse. It still requires a real-device test against a logged-in Pocket Option session before the feed can be described as verified LIVE. A successful APK build alone does not prove that the broker returns history on the helper socket.
+
 ## Validation
 Run `./gradlew testDebugUnitTest` and `./gradlew assembleDebug`, or use the **Build Android APK** GitHub Actions workflow. The APK artifact is named `sensei-ai-ultimate-debug`.
 
