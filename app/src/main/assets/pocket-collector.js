@@ -52,9 +52,9 @@
   function timestampMs(value) {
     const n = Number(value);
     if (!Number.isFinite(n) || n <= 0) return null;
-    if (n > 1e15) return Math.floor(n / 1e6);
-    if (n > 1e12) return Math.floor(n);
-    if (n > 1e10) return Math.floor(n);
+    if (n > 1e17) return Math.floor(n / 1e6);
+    if (n > 1e14) return Math.floor(n / 1e3);
+    if (n > 1e11) return Math.floor(n);
     if (n > 946684800 && n < 4102444800) return Math.floor(n * 1000);
     return null;
   }
