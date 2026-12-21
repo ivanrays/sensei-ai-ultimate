@@ -42,14 +42,16 @@ The dashboard sends these principal message families:
 - A connected WebSocket is not proof of fresh market data. Mark the feed LIVE only after recent upstream ticks with valid symbol, timestamp and price are observed.
 - No automatic trade execution is considered ready until DEMO order open/close reconciliation passes.
 
-
 ## Port work added
 
 - `robot-page-bridge-adapter.js` translates the original page bridge's `PAGE_STATE` and `PAGE_MARKET_DATA` events into the Android JavaScript interface and exposes `SenseiRobot.command()`.
 - `SenseiCollectorBridge.kt` accepts normalized market ticks and public connection state only. It does not accept Pocket Option cookies, auth payloads or session tokens.
-- `robot-android-chrome-compat.js` is the first Android-side compatibility layer for the dashboard's extension APIs: local/session storage, storage change listeners, runtime messaging and tab messaging. It routes the supported Pocket commands to `SenseiRobot.command()` and deliberately disables Robot-owned server/licensing functions.
-- The compatibility layer is not yet active in the APK because the original dashboard assets and the original `page-bridge.js` have not yet been bundled. The current APK still uses the fallback collector. Do not treat this stage as a completed dashboard port.
+- `robot-android-chrome-compat.js` now emulates the dashboard's local/session storage API, storage change events, runtime metadata, tab messaging and a local-only strategy CRUD path. User strategies are saved as local drafts and are never falsely marked as server-saved.
+- `PT_STRATEGY_TESTER_CONFIG` returns the locally saved strategy list. The actual portfolio tester remains unavailable until its engine is ported; the compatibility layer does not fabricate backtest results.
+- Robot licensing, affiliate, remote-control and old server functions are deliberately disabled rather than redirected to the old vendor.
 
-## Message contract notes from source inspection
+## Current integration status
 
-The original page bridge handles `GET_STATE/PING`, `CONNECT`, `DISCONNECT`, `TRADE`, `SUBSCRIBE`, `CACHE_MODE`, `HISTORY` and `CLEAR_LOG`. The Android compatibility runtime currently routes only the safe dashboard subset and history/timeframe requests. Strategy CRUD, strategy tester, diagnostics, profit/trade ledger, and Android lifecycle messages still require native implementations before the original dashboard can run end-to-end.
+The dashboard compatibility runtime is implemented as an asset but is not yet wired to a dashboard WebView. The original dashboard assets and original `page-bridge.js` still need to be bundled in the APK. The current APK therefore still uses the fallback collector. Do not treat this stage as a completed dashboard port.
+
+The original page bridge handles `GET_STATE/PING`, `CONNECT`, `DISCONNECT`, `TRADE`, `SUBSCRIBE`, `CACHE_MODE`, `HISTORY` and `CLEAR_LOG`. A separate Android dashboard host is still required to route these commands between the local dashboard WebView and the Pocket Option WebView. Strategy tester, diagnostics, profit/trade ledger, and Android lifecycle messages also require native implementations before the original dashboard can run end-to-end.
