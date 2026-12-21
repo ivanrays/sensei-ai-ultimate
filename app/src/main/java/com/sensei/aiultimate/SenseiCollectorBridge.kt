@@ -3,8 +3,11 @@ package com.sensei.aiultimate
 import android.content.Context
 import android.webkit.JavascriptInterface
 import org.json.JSONArray
+import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Collections
+import java.util.LinkedHashSet
 import java.util.concurrent.Executors
 
 class SenseiCollectorBridge(
@@ -12,6 +15,7 @@ class SenseiCollectorBridge(
     private val statusCallback: (String) -> Unit
 ) {
     private val appContext = context.applicationContext
+    private val sentRobotTicks = Collections.synchronizedSet(LinkedHashSet<String>())
 
     @JavascriptInterface
     fun postTicks(json: String) {
@@ -20,6 +24,77 @@ class SenseiCollectorBridge(
 
     @JavascriptInterface
     fun postStatus(message: String) {
+        saveStatus(message)
+    }
+
+    /**
+     * Receives only public market/account state emitted by the local page bridge.
+     * Pocket Option auth payloads, cookies and session tokens are never accepted here.
+     */
+    @JavascriptInterface
+    fun postRobotEvent(json: String) {
+        try {
+            val event = JSONObject(json)
+            when (event.optString("type")) {
+                "PAGE_STATE" -> {
+                    val state = event.optJSONObject("state") ?: return
+                    val login = state.optJSONObject("login")
+                    val connection = state.optJSONObject("connection")
+                    val authenticated = login?.optBoolean("authenticated", false) == true
+                    val connected = connection?.optBoolean("connected", false) == true
+                    val reconnecting = connection?.optBoolean("reconnecting", false) == true
+                    val message = when {
+                        authenticated && connected -> "Pocket Option подтвердил авторизацию · торговый поток подключён"
+                        authenticated -> "Pocket Option подтвердил авторизацию · подключаю торговый поток"
+                        reconnecting -> "Мост Robot активен · ожидаю подтверждение авторизации Pocket Option"
+                        else -> "Мост Robot установлен · ожидаю авторизацию Pocket Option"
+                    }
+                    saveStatus(message)
+                    appContext.getSharedPreferences("sensei_collector", Context.MODE_PRIVATE)
+                        .edit().putString("robot_page_state", state.toString()).apply()
+                }
+                "PAGE_MARKET_DATA" -> forwardRobotTicks(event.optJSONObject("snapshot"))
+            }
+        } catch (error: Exception) {
+            saveStatus("Ошибка чтения события Robot: ${error.message}".take(170))
+        }
+    }
+
+    private fun forwardRobotTicks(snapshot: JSONObject?) {
+        if (snapshot == null) return
+        val asset = snapshot.optString("asset").trim().uppercase()
+        val ticks = snapshot.optJSONArray("recentTicks") ?: return
+        val batch = JSONArray()
+        for (i in 0 until ticks.length()) {
+            val tick = ticks.optJSONObject(i) ?: continue
+            val symbol = tick.optString("asset", asset).trim().uppercase()
+            val time = tick.optLong("time", 0L)
+            val price = tick.optDouble("price", Double.NaN)
+            if (symbol.isBlank() || time <= 0L || !price.isFinite() || price <= 0.0) continue
+            val key = "$symbol|$time|$price"
+            if (!sentRobotTicks.add(key)) continue
+            batch.put(JSONObject().apply {
+                put("symbol", symbol)
+                put("timestamp", time)
+                put("price", price)
+                put("volume", 0)
+                put("source", tick.optString("source").ifBlank { "pocket-option-live" })
+            })
+        }
+        while (sentRobotTicks.size > 12000) {
+            synchronized(sentRobotTicks) {
+                val iterator = sentRobotTicks.iterator()
+                if (iterator.hasNext()) { iterator.next(); iterator.remove() }
+            }
+        }
+        if (batch.length() > 0) {
+            CollectorUploader.enqueue(appContext, batch.toString(), statusCallback)
+            appContext.getSharedPreferences("sensei_collector", Context.MODE_PRIVATE)
+                .edit().putLong("robot_last_market_event", System.currentTimeMillis()).apply()
+        }
+    }
+
+    private fun saveStatus(message: String) {
         val safe = message.take(180)
         appContext.getSharedPreferences("sensei_collector", Context.MODE_PRIVATE)
             .edit().putString("last_status", safe).apply()
