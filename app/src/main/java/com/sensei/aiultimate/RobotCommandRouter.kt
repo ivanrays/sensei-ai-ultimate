@@ -82,10 +82,11 @@ object RobotCommandRouter {
             val requestId = "sensei-content-" + sequence.incrementAndGet()
             val message = runCatching { JSONObject(messageJson) }.getOrElse { JSONObject() }
             pending[requestId] = callback
+            val responseTimeoutMs = if (message.optString("type") == "PT_TESTER_COLLECT_HISTORY") 95000L else 17000L
             main.postDelayed({
                 val expired = pending.remove(requestId)
                 expired?.invoke(JSONObject().put("ok", false).put("error", "CONTENT_MESSAGE_TIMEOUT").toString())
-            }, 17000L)
+            }, responseTimeoutMs)
             val expression = """
                 (function() {
                   try {
