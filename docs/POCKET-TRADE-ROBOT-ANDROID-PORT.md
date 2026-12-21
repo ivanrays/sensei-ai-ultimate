@@ -160,12 +160,14 @@ real implementations before any LIVE or auto-trading status is shown.
 
 ## Shared storage and dashboard handler pass (0.4.5)
 
-- Added `SenseiSharedStorageBridge` backed by Android SharedPreferences and exposed
-  to both dashboard and Pocket Option WebViews. Local/session key-value data is
-  persisted on-device and shared across the two WebView origins.
-- The content runtime polls the shared store and emits Chrome-compatible
-  `storage.onChanged` events when the dashboard changes settings in its own WebView.
-- Corrected old-value handling for writes/removals when the native shared store is active.
+- Added `SenseiSharedStorageBridge` backed by Android SharedPreferences, exposed
+  only to the trusted local dashboard WebView. It is deliberately not exposed to the
+  Pocket Option page, preventing broker-page JavaScript from reading dashboard storage.
+- Dashboard settings are mirrored through a narrow native router into the isolated
+  content world's local storage. The content runtime emits Chrome-compatible
+  `storage.onChanged` events for those mirrored updates.
+- The content controller therefore receives strategy/config changes without exposing
+  the native storage interface or dashboard data to the broker page.
 - Dashboard state sync is local-only; `PT_SERVER_SYNC` does not contact the original
   vendor backend or fabricate a server session.
 - Routed original content-controller commands for broker statistics, diagnostics,
@@ -181,3 +183,13 @@ engine. Market snapshots are parsed locally by the original content controller, 
 the original server-signal evaluation pipeline is not connected to a replacement
 SENSEI service. Auto-trading remains disabled pending an independently validated
 SENSEI order gate and DEMO order reconciliation.
+
+
+### Storage boundary hardening
+
+The native SharedPreferences JavaScript interface is attached only to the local
+`file:///android_asset/` dashboard WebView. The broker WebView receives no direct
+storage interface. Dashboard storage changes are mirrored through
+`SenseiDashboardNative.syncStorage*` and delivered as a scoped
+`STORAGE_SYNC` event to the isolated content world. This keeps broker-page scripts
+outside the dashboard storage trust boundary.
