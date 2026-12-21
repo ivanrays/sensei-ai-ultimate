@@ -62,3 +62,30 @@ The original page bridge handles `GET_STATE/PING`, `CONNECT`, `DISCONNECT`, `TRA
 - The build artifact is a verified APK archive, but it is still an integration-host build: it does not yet contain the original dashboard/strategy source files.
 - The first host compile attempt failed on a Kotlin Regex replacement lambda; this was corrected by using the matched range and the subsequent CI run passed.
 - Do not distribute 0.4.2 as the completed Robot port. It is an intermediate host/runtime build only.
+
+## Source audit details (archive re-inspected)
+
+The original archive manifest is MV3, version 2.1.3. It declares two content-script worlds on Pocket Option origins:
+
+- MAIN world at `document_start`: `page-bridge.js` (241,765 bytes), which owns the broker WebSocket/page protocol.
+- ISOLATED world at `document_start`: `content.js` (516,718 bytes) plus `content.css` (2,702 bytes), which owns strategy evaluation, signal dispatch, in-page UI and trade orchestration.
+- Background service worker: `background.js` (304,105 bytes), which owns extension message routing, alarms, notifications, tab lifecycle, market cache and server-facing features.
+- Dashboard resources: `dashboard.html` (123,655 bytes), `dashboard.css` (230,985 bytes), `dashboard.js` (474,549 bytes), `i18n.js` (183,006 bytes), `i18n-bundled.js` (494,788 bytes), `holiday.js` (5,577 bytes), `holiday.css` (217,895 bytes).
+- Additional extension modules: `server-client.js` (79,100 bytes), `pocket-partners-client.js` (62,117 bytes), icons and VPN notice assets.
+
+### Strategy engine functions identified in content.js
+
+The original local strategy engine includes (among others):
+
+- Profile/configuration: `normalizeStoredStrategyProfiles`, `strategyAnalysisPeriod`, `selectedStrategyPeriodMap`, `strategyCandleOffsetForAuto`, `strategyCompatibleWithGlobalExecution`.
+- Signal pipeline: `runSignalDispatcher`, `enqueueServerSignal`, `processServerSignal`, `signalDeadlineMs`, `signalExpired`, `resetSignalExecutionPipeline`.
+- Local candle analysis: `normalizeSnapshotCandle`, `customStrategyRequiredTargetPeriods`, `selectedStrategyCandleRequirements`, `emaSeriesForCandles`, `evaluateThreeCandleEmaSignal`, `evaluateLocalThreeCandleStrategies`.
+- Auto engine and trade lifecycle: `runAutoEngine`, `tradePlanForAuto`, `tryReserveAutoTradeSlot`, `reconcileActiveAutoTrades`, `executeTradeCommand`.
+- Calibration and learning: `normalizeStrategyCalibration`, `learnStrategyCalibrationFromDeal`, `updateStrategyCalibrationFromState`, `applyStrategyCalibration`.
+- Tester history: `collectStrategyTesterHistory`.
+
+These functions are coupled to shared state and messages in the same content script; copying only the named evaluator functions would not constitute a complete strategy port.
+
+### Critical runtime finding
+
+The current Android host has two WebViews and a native command router, but the original extension's three execution contexts are not yet fully reproduced. In particular, the original `content.js` isolated-world strategy engine and the `background.js` service-worker message handlers still need an Android-compatible host/runtime. The current Chrome compatibility asset is only a partial shim and must not be described as a complete MV3 runtime.
