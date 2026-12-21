@@ -1,0 +1,5 @@
+SENSEI Pocket Option collector
+
+This module adapts the market-data collection architecture of Pocket TRADE ROBOT 2.1.3 with permission from its authors. It is not affiliated with Pocket TRADE ROBOT. SENSEI-specific changes include Android WebView integration, normalized market-only forwarding, and a separate SENSEI Worker adapter.
+
+The collector does not transmit Pocket Option passwords, cookies, browser storage, account balances, orders, or trading commands to SENSEI. A local in-memory auth payload is used only to establish the helper history socket in the same Pocket Option WebView session.
