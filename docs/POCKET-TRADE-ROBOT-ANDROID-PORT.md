@@ -108,3 +108,20 @@ The background worker additionally routes local market-cache operations (`PT_MAR
 6. Enable order execution only after the SENSEI-owned order gate and full DEMO reconciliation tests pass.
 
 This order prevents a misleading UI-only port: the dashboard must not report a strategy, tester, or auto-trade feature as active until its actual engine and message path are present.
+
+## Android content-runtime implementation (0.4.3 work)
+
+Implemented in the Android host:
+
+- `robot-content-runtime.js`: isolated-world Chrome API compatibility for the original content controller, including Promise/callback storage access, local/session storage namespaces, storage change listeners, runtime message listeners, and an asynchronous native message channel.
+- `RobotContentRuntimeBridge.kt`: narrow JavaScript interface. It forwards only the explicit Pocket Option page commands; raw auth payloads, cookies, and session credentials are not accepted. Order placement is explicitly blocked until SENSEI has its own authorization gate and DEMO reconciliation.
+- `RobotCommandRouter.dispatchContentMessage`: sends dashboard messages into the isolated content world and returns the content listener's response through the native bridge.
+- `SenseiDashboardNativeBridge.commandContent` and the dashboard compatibility runtime now route CONNECT/DISCONNECT/SUBSCRIBE/GET_STATE/HISTORY/TRADE through the original content controller message listener instead of bypassing it and calling the page bridge directly.
+- AndroidX WebKit was upgraded to 1.16.0; the terminal host requests a named `SENSEI_CONTENT` execution world and injects the runtime before the original content controller at document start when the source asset is present.
+- The terminal status callback no longer overwrites a more specific bridge/authentication status after page load.
+
+### Current hard boundary
+
+The repository still does not contain the original `robot-dashboard/content.js` or `robot-dashboard/page-bridge.js` source assets. The host now detects this and reports that the original content controller is not included; it does not pretend the strategy engine is running. The original source archive remains available in the working analysis environment, but the current GitHub connector cannot transfer a local binary/archive directly into repository assets. Until the source files are actually committed, this is Android runtime groundwork, not a completed full port. The remaining message families for market-cache snapshots, server signal subscriptions, tester history and SENSEI trade authorization also require their real implementations; unsupported operations must continue to fail explicitly.
+
+Build note: workflow run `50808402692` compiled the first isolated-world host/runtime changes and uploaded artifact `17440509365`. Later message-dispatch refinements and the 0.4.3 version bump were committed after that run, so they still require a fresh CI build before the newer APK can be called verified.
