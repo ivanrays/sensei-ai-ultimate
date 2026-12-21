@@ -187,5 +187,35 @@
   tabs.get = async () => ({ id: 1, title: "Pocket Option", url: location.href, status: "complete" });
   tabs.update = async (_id, props = {}) => { if (props.url) location.href = props.url; return { id: 1, ...props }; };
   tabs.reload = async () => location.reload();
+
+  // Local dashboard -> native bridge -> Pocket Option WebView.
+  const nativePending = new Map();
+  let nativeSequence = 0;
+  window.__SENSEI_DASHBOARD_RESULT__ = (requestId, resultJson) => {
+    const resolve = nativePending.get(String(requestId));
+    if (!resolve) return;
+    nativePending.delete(String(requestId));
+    try { resolve(JSON.parse(resultJson)); }
+    catch (_) { resolve({ ok: false, error: "INVALID_NATIVE_RESULT" }); }
+  };
+  window.SenseiRobot = Object.freeze({
+    command(command, payload = {}) {
+      return new Promise((resolve) => {
+        const requestId = "dashboard-" + (++nativeSequence);
+        nativePending.set(requestId, resolve);
+        try {
+          if (!window.SenseiDashboardNative || typeof window.SenseiDashboardNative.commandRobot !== "function") {
+            nativePending.delete(requestId);
+            resolve({ ok: false, error: "NATIVE_DASHBOARD_BRIDGE_NOT_ATTACHED" });
+            return;
+          }
+          window.SenseiDashboardNative.commandRobot(String(command), JSON.stringify(payload || {}), requestId);
+        } catch (error) {
+          nativePending.delete(requestId);
+          resolve({ ok: false, error: String(error?.message || error) });
+        }
+      });
+    }
+  });
   console.info("[SENSEI] Android Chrome API compatibility runtime ready");
 })();
