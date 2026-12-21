@@ -49,6 +49,7 @@
           const oldValue = readArea(area)[key];
           if (window.SenseiStorage && typeof window.SenseiStorage.put === "function") window.SenseiStorage.put(area, key, JSON.stringify(value));
           else localStorage.setItem(storageKey, JSON.stringify(value));
+          try { window.SenseiDashboardNative?.syncStorage(area, key, JSON.stringify(value), false); } catch (_) {}
           changes[key] = { oldValue: clone(oldValue), newValue: clone(value) };
         }
         emitStorage(changes, area);
@@ -63,6 +64,7 @@
           const oldValue = readArea(area)[key];
           if (window.SenseiStorage && typeof window.SenseiStorage.remove === "function") window.SenseiStorage.remove(area, key);
           else localStorage.removeItem(storageKey);
+          try { window.SenseiDashboardNative?.syncStorage(area, key, "null", true); } catch (_) {}
           if (oldValue !== undefined) changes[key] = { oldValue: clone(oldValue) };
         }
         emitStorage(changes, area);
@@ -72,6 +74,7 @@
       clear(callback) {
         if (window.SenseiStorage && typeof window.SenseiStorage.clear === "function") window.SenseiStorage.clear(area);
         else return this.remove(Object.keys(readArea(area)), callback);
+        try { window.SenseiDashboardNative?.syncStorage(area, "__CLEAR__", "null", true); } catch (_) {}
         if (typeof callback === "function") callback();
         return Promise.resolve();
       }
