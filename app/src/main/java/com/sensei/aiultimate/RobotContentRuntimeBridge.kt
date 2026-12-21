@@ -12,6 +12,11 @@ class RobotContentRuntimeBridge(
     private val dispatchResult: (String, String) -> Unit
 ) {
     @JavascriptInterface
+    fun postContentResponse(requestId: String, responseJson: String) {
+        RobotCommandRouter.complete(requestId.take(100), responseJson.take(20000))
+    }
+
+    @JavascriptInterface
     fun postContentMessage(messageJson: String, requestId: String) {
         val message = runCatching { JSONObject(messageJson) }.getOrElse { JSONObject() }
         val type = message.optString("type")
