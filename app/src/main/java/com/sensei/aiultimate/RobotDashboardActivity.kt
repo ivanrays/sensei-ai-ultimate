@@ -77,6 +77,20 @@ class RobotDashboardActivity : Activity() {
                 },
                 "SenseiNative"
             )
+            addJavascriptInterface(
+                RobotContentRuntimeBridge { requestId, resultJson ->
+                    val id = org.json.JSONObject.quote(requestId)
+                    val result = runCatching { org.json.JSONObject(resultJson).toString() }
+                        .getOrElse { org.json.JSONObject().put("ok", false).put("error", "INVALID_NATIVE_RESPONSE").toString() }
+                    runOnUiThread {
+                        evaluateJavascript(
+                            "window.postMessage({__SENSEI_CONTENT_RUNTIME__:'RESPONSE',id:$id,response:$result},'*');",
+                            null
+                        )
+                    }
+                },
+                "SenseiContentNative"
+            )
         }
         dashboard.addJavascriptInterface(
             SenseiDashboardNativeBridge { requestId, resultJson ->
@@ -180,9 +194,34 @@ class RobotDashboardActivity : Activity() {
             assets.open("robot-page-bridge-adapter.js").bufferedReader().use { it.readText() }
         }.getOrNull()
         if (!bridge.isNullOrBlank() && !adapter.isNullOrBlank()) {
+            // The original page bridge runs in the broker page world.
             WebViewCompat.addDocumentStartJavaScript(terminal, bridge, origins)
             WebViewCompat.addDocumentStartJavaScript(terminal, adapter, origins)
-            status.text = "Оригинальный page-bridge установлен · открываю Pocket Option"
+
+            val contentRuntime = runCatching {
+                assets.open("robot-content-runtime.js").bufferedReader().use { it.readText() }
+            }.getOrNull()
+            val contentController = runCatching {
+                assets.open("robot-dashboard/content.js").bufferedReader().use { it.readText() }
+            }.getOrNull()
+            val isolatedWorldSupported =
+                WebViewFeature.isFeatureSupported(WebViewFeature.JS_INJECTION_IN_FRAME_AND_WORLD)
+            if (isolatedWorldSupported && !contentRuntime.isNullOrBlank() && !contentController.isNullOrBlank()) {
+                val world = WebViewCompat.getExecutionWorld(terminal, "SENSEI_CONTENT")
+                WebViewCompat.addJavaScriptOnEvent(
+                    terminal, contentRuntime, WebViewCompat.INJECTION_EVENT_DOCUMENT_START, origins, world
+                )
+                WebViewCompat.addJavaScriptOnEvent(
+                    terminal, contentController, WebViewCompat.INJECTION_EVENT_DOCUMENT_START, origins, world
+                )
+                status.text = "Оригинальные page-bridge и content.js подключены · Android runtime активен"
+            } else {
+                status.text = when {
+                    !isolatedWorldSupported -> "Page-bridge установлен · WebView не поддерживает отдельный мир content.js"
+                    contentController.isNullOrBlank() -> "Page-bridge установлен · оригинальный content.js ещё не включён в APK"
+                    else -> "Page-bridge установлен · runtime content.js не найден"
+                }
+            }
         } else {
             val fallback = runCatching {
                 assets.open("pocket-collector.js").bufferedReader().use { it.readText() }
@@ -216,6 +255,7 @@ class RobotDashboardActivity : Activity() {
         if (::terminal.isInitialized) {
             RobotCommandRouter.detach(terminal)
             terminal.removeJavascriptInterface("SenseiNative")
+            terminal.removeJavascriptInterface("SenseiContentNative")
             terminal.stopLoading()
             terminal.destroy()
         }
