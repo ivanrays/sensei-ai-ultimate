@@ -225,7 +225,10 @@
         sendResponse({ ok: false, error: String(error?.message || error) });
       }
     }
-    if (!answered) setTimeout(() => sendResponse({ ok: false, error: "CONTENT_LISTENER_NO_RESPONSE" }), 16000);
+    if (!answered) {
+      const responseTimeout = message.type === "PT_TESTER_COLLECT_HISTORY" ? 90000 : 16000;
+      setTimeout(() => sendResponse({ ok: false, error: "CONTENT_LISTENER_NO_RESPONSE" }), responseTimeout);
+    }
   });
 
   const chromeApi = globalThis.chrome || (globalThis.chrome = {});
