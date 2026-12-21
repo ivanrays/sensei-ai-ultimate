@@ -76,6 +76,7 @@ class PocketTerminalActivity : Activity() {
                 }
             }
         }
+        RobotCommandRouter.attach(webView)
         root.addView(webView, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
@@ -160,6 +161,7 @@ class PocketTerminalActivity : Activity() {
 
     override fun onDestroy() {
         if (::webView.isInitialized) {
+            RobotCommandRouter.detach(webView)
             webView.removeJavascriptInterface("SenseiNative")
             webView.stopLoading()
             webView.destroy()
