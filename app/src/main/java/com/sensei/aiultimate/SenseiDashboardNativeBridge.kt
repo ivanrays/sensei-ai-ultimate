@@ -19,4 +19,14 @@ class SenseiDashboardNativeBridge(
             dispatchResult(requestId, result)
         }
     }
+
+    @JavascriptInterface
+    fun syncStorageSnapshot(snapshotJson: String) {
+        RobotCommandRouter.syncStorageSnapshot(snapshotJson.take(512_000))
+    }
+
+    @JavascriptInterface
+    fun syncStorage(area: String, key: String, valueJson: String, removed: Boolean) {
+        RobotCommandRouter.syncStorage(area.take(16), key.take(256), valueJson.take(256_000), removed)
+    }
 }
