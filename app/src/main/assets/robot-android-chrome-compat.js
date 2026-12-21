@@ -1,7 +1,6 @@
-/* SENSEI Android compatibility layer for the Pocket TRADE ROBOT dashboard.
- * Loaded before the original dashboard scripts inside Android WebView.
- * Implements only browser-extension APIs needed by the local dashboard.
- * Robot-owned licensing, remote-control and affiliate services are intentionally disabled.
+/* SENSEI Android compatibility runtime for the Pocket TRADE ROBOT dashboard.
+ * Local-only replacements for the Chrome extension APIs used by dashboard.js.
+ * No Robot licensing, affiliate, remote-control, or legacy server calls are made.
  */
 (() => {
   "use strict";
@@ -9,37 +8,31 @@
   window.__SENSEI_ROBOT_CHROME_COMPAT__ = true;
 
   const PREFIX = "sensei.robot.storage.";
-  const changeListeners = new Set();
-  const clone = (value) => value == null ? value : JSON.parse(JSON.stringify(value));
-
-  function readArea(area) {
+  const listeners = new Set();
+  const clone = value => value == null ? value : JSON.parse(JSON.stringify(value));
+  const readArea = area => {
     const out = {};
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
       if (!key || !key.startsWith(PREFIX + area + ".")) continue;
-      const name = key.slice((PREFIX + area + ".").length);
-      try { out[name] = JSON.parse(localStorage.getItem(key)); } catch (_) {}
+      try { out[key.slice((PREFIX + area + ".").length)] = JSON.parse(localStorage.getItem(key)); } catch (_) {}
     }
     return out;
-  }
-
-  function normalizeKeys(keys, area) {
-    const all = readArea(area);
-    if (keys == null) return all;
-    if (typeof keys === "string") keys = [keys];
-    if (Array.isArray(keys)) return Object.fromEntries(keys.map(k => [k, all[k]]).filter(([,v]) => v !== undefined));
-    if (typeof keys === "object") {
-      const out = {};
-      for (const [k, fallback] of Object.entries(keys)) out[k] = all[k] === undefined ? fallback : all[k];
-      return out;
-    }
-    return {};
-  }
-
+  };
+  const emitStorage = (changes, area) => {
+    if (!Object.keys(changes).length) return;
+    for (const fn of listeners) { try { fn(clone(changes), area); } catch (e) { console.warn("[SENSEI] storage listener", e); } }
+  };
   function storageArea(area) {
     return {
       get(keys, callback) {
-        const result = normalizeKeys(keys, area);
+        const all = readArea(area);
+        let result;
+        if (keys == null) result = all;
+        else if (typeof keys === "string") result = keys in all ? { [keys]: all[keys] } : {};
+        else if (Array.isArray(keys)) result = Object.fromEntries(keys.filter(k => k in all).map(k => [k, all[k]]));
+        else if (typeof keys === "object") result = Object.fromEntries(Object.entries(keys).map(([k, fallback]) => [k, k in all ? all[k] : fallback]));
+        else result = {};
         if (typeof callback === "function") callback(clone(result));
         return Promise.resolve(clone(result));
       },
@@ -52,11 +45,7 @@
           localStorage.setItem(storageKey, JSON.stringify(value));
           changes[key] = { oldValue: clone(oldValue), newValue: clone(value) };
         }
-        if (Object.keys(changes).length) {
-          for (const listener of changeListeners) {
-            try { listener(clone(changes), area); } catch (_) {}
-          }
-        }
+        emitStorage(changes, area);
         if (typeof callback === "function") callback();
         return Promise.resolve();
       },
@@ -70,52 +59,86 @@
           localStorage.removeItem(storageKey);
           if (oldValue !== undefined) changes[key] = { oldValue: clone(oldValue) };
         }
-        if (Object.keys(changes).length) {
-          for (const listener of changeListeners) {
-            try { listener(clone(changes), area); } catch (_) {}
-          }
-        }
+        emitStorage(changes, area);
         if (typeof callback === "function") callback();
         return Promise.resolve();
       },
-      clear(callback) {
-        const all = readArea(area);
-        return this.remove(Object.keys(all), callback);
-      }
+      clear(callback) { return this.remove(Object.keys(readArea(area)), callback); }
     };
   }
 
   const commandMap = {
-    PO_CONNECT: "CONNECT",
-    PO_DISCONNECT: "DISCONNECT",
-    PO_SUBSCRIBE: "SUBSCRIBE",
-    PO_TRADE: "TRADE",
-    PO_GET_STATE: "GET_STATE",
-    PT_FORCE_TIMEFRAME_RESUBSCRIBE: "SUBSCRIBE",
+    PO_CONNECT: "CONNECT", PO_DISCONNECT: "DISCONNECT", PO_SUBSCRIBE: "SUBSCRIBE",
+    PO_TRADE: "TRADE", PO_GET_STATE: "GET_STATE", PT_FORCE_TIMEFRAME_RESUBSCRIBE: "SUBSCRIBE",
     PT_TESTER_COLLECT_HISTORY: "HISTORY"
   };
-
+  const localServerState = () => ({
+    platform: "SENSEI_ANDROID",
+    access: { tier: "FREE", premium: false, authenticated: false },
+    entitlement: { tier: "FREE", premium: false, maxAssets: 3 },
+    strategies: [],
+    localOnly: true
+  });
+  async function getSettings() {
+    const data = await chrome.storage.local.get("poBridgeSettings");
+    return data.poBridgeSettings && typeof data.poBridgeSettings === "object" ? data.poBridgeSettings : {};
+  }
+  async function saveSettings(patch) {
+    const current = await getSettings();
+    const next = { ...current, ...patch };
+    await chrome.storage.local.set({ poBridgeSettings: next });
+    return next;
+  }
   async function sendToPocket(message = {}) {
     const type = String(message.type || "");
-    if (type === "PO_FIND_TAB") {
-      return { ok: true, tab: { id: 1, title: "Pocket Option", url: location.href, status: "complete" } };
-    }
-    if (type === "PO_GET_LAST_STATE") {
-      const stored = await chrome.storage.local.get(["poBridgeState", "poProfitStats"]);
+    if (type === "PO_FIND_TAB") return { ok: true, tab: { id: 1, title: "Pocket Option", url: location.href, status: "complete" } };
+    if (type === "PO_GET_LAST_STATE" || type === "PO_GET_STATE") {
       let live = null;
       try { live = await window.SenseiRobot?.command("GET_STATE"); } catch (_) {}
+      const stored = await chrome.storage.local.get(["poBridgeState", "poProfitStats"]);
       const state = live?.state || stored.poBridgeState || null;
       if (state) await chrome.storage.local.set({ poBridgeState: state });
       return { ok: true, state, profitStats: stored.poProfitStats || null };
     }
-    if (type === "PO_ENSURE_TAB_BRIDGE") return { ok: true, tabId: 1, bridge: true };
+    if (type === "PO_ENSURE_TAB_BRIDGE") return { ok: true, tabId: 1, bridge: Boolean(window.SenseiRobot) };
     if (type === "PO_RELOAD_TAB") { location.reload(); return { ok: true }; }
     if (type === "PO_FOCUS_TAB") return { ok: true, tabId: 1 };
-    if (type === "PT_GET_RUNTIME_INFO") {
-      return { ok: true, platform: "android-webview", app: "SENSEI", robotCompatibility: "partial" };
+    if (type === "PT_GET_RUNTIME_INFO") return { ok: true, platform: "android-webview", app: "SENSEI", robotCompatibility: "local-port" };
+    if (type === "PT_GET_SERVER_STATE" || type === "PO_GET_ACCESS_STATE") {
+      const state = localServerState();
+      await chrome.storage.local.set({ ptServerState: state });
+      return { ok: true, serverState: state, state, entitlement: state.entitlement, access: state.access, strategies: [] };
+    }
+    if (type === "PT_SAVE_CUSTOM_STRATEGY") {
+      const payload = message.payload || {};
+      const config = payload.config && typeof payload.config === "object" ? payload.config : {};
+      const id = String(payload.id || config.id || ("custom-sensei-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)));
+      const name = String(payload.name || config.name || "Моя стратегия").trim().slice(0, 80);
+      const item = { ...config, id, name, title: name, description: String(payload.description || config.description || ""), config: { ...config, name }, serverSaved: false, localOnly: true };
+      const settings = await getSettings();
+      const list = Array.isArray(settings.builderStrategies) ? settings.builderStrategies : [];
+      const next = [...list.filter(x => String(x?.id) !== id), item];
+      await saveSettings({ builderStrategies: next, activeStrategyId: id });
+      return { ok: true, strategy: item, duplicate: false, localOnly: true, serverState: localServerState() };
+    }
+    if (type === "PT_DELETE_CUSTOM_STRATEGY") {
+      const id = String(message.strategyId || message.payload?.strategyId || "");
+      const settings = await getSettings();
+      const list = Array.isArray(settings.builderStrategies) ? settings.builderStrategies : [];
+      const next = list.filter(x => String(x?.id) !== id);
+      await saveSettings({ builderStrategies: next, activeStrategyId: settings.activeStrategyId === id ? "" : settings.activeStrategyId });
+      return { ok: true, alreadyMissing: next.length === list.length, localOnly: true, serverState: localServerState() };
+    }
+    if (type === "PT_STRATEGY_TESTER_CONFIG") {
+      const settings = await getSettings();
+      return { ok: true, strategies: Array.isArray(settings.builderStrategies) ? settings.builderStrategies : [], entitlement: localServerState().entitlement, localOnly: true };
+    }
+    if (type === "PT_GET_SIGNAL_DIAGNOSTICS") {
+      const stored = await chrome.storage.local.get(["ptSignalDiagnostics", "poBridgeState"]);
+      return { ok: true, diagnostics: stored.ptSignalDiagnostics || { platform: "SENSEI_ANDROID", state: stored.poBridgeState || null, localOnly: true } };
     }
     if (type.startsWith("PT_") && !commandMap[type]) {
-      return { ok: false, disabled: true, error: "Эта серверная функция Pocket TRADE ROBOT не переносится в SENSEI." };
+      return { ok: false, disabled: true, error: "Функция ещё не перенесена в SENSEI и не обращается к серверам Pocket TRADE ROBOT." };
     }
     const command = commandMap[type];
     if (!command) return { ok: false, error: "UNSUPPORTED_ANDROID_MESSAGE:" + type };
@@ -130,35 +153,38 @@
   }
 
   window.chrome = window.chrome || {};
-  chrome.runtime = chrome.runtime || {};
-  chrome.runtime.id = "sensei-android";
-  chrome.runtime.getManifest = () => ({ version: "2.1.3-sensei-port", manifest_version: 3 });
-  chrome.runtime.getURL = (path) => new URL(path, location.href).href;
-  chrome.runtime.reload = () => location.reload();
-  chrome.runtime.sendMessage = (message, callback) => {
+  const runtime = chrome.runtime = chrome.runtime || {};
+  runtime.id = "sensei-android";
+  runtime.getManifest = () => ({ version: "2.1.3-sensei-port", manifest_version: 3 });
+  runtime.getURL = path => new URL(path, location.href).href;
+  runtime.reload = () => location.reload();
+  runtime.onMessage = runtime.onMessage || {
+    addListener(fn) { if (typeof fn === "function") listeners.add(fn); },
+    removeListener(fn) { listeners.delete(fn); },
+    hasListener(fn) { return listeners.has(fn); }
+  };
+  runtime.sendMessage = (message, callback) => {
     const promise = sendToPocket(message);
     if (typeof callback === "function") promise.then(callback).catch(() => callback({ ok: false }));
     return promise;
   };
-  chrome.storage = chrome.storage || {};
-  chrome.storage.local = storageArea("local");
-  chrome.storage.session = storageArea("session");
-  chrome.storage.onChanged = {
-    addListener(listener) { if (typeof listener === "function") changeListeners.add(listener); },
-    removeListener(listener) { changeListeners.delete(listener); }
+  const storage = chrome.storage = chrome.storage || {};
+  storage.local = storageArea("local");
+  storage.session = storageArea("session");
+  storage.onChanged = {
+    addListener(fn) { if (typeof fn === "function") listeners.add(fn); },
+    removeListener(fn) { listeners.delete(fn); },
+    hasListener(fn) { return listeners.has(fn); }
   };
-  chrome.tabs = chrome.tabs || {};
-  chrome.tabs.sendMessage = (_tabId, message, callback) => {
+  const tabs = chrome.tabs = chrome.tabs || {};
+  tabs.sendMessage = (_tabId, message, callback) => {
     const promise = sendToPocket(message);
     if (typeof callback === "function") promise.then(callback).catch(() => callback({ ok: false }));
     return promise;
   };
-  chrome.tabs.query = async () => [{ id: 1, title: "Pocket Option", url: location.href, status: "complete" }];
-  chrome.tabs.get = async () => ({ id: 1, title: "Pocket Option", url: location.href, status: "complete" });
-  chrome.tabs.update = async (_id, props = {}) => {
-    if (props.url) location.href = props.url;
-    return { id: 1, ...props };
-  };
-  chrome.tabs.reload = async () => location.reload();
-  console.info("[SENSEI] Android Chrome API compatibility layer ready");
+  tabs.query = async () => [{ id: 1, title: "Pocket Option", url: location.href, status: "complete" }];
+  tabs.get = async () => ({ id: 1, title: "Pocket Option", url: location.href, status: "complete" });
+  tabs.update = async (_id, props = {}) => { if (props.url) location.href = props.url; return { id: 1, ...props }; };
+  tabs.reload = async () => location.reload();
+  console.info("[SENSEI] Android Chrome API compatibility runtime ready");
 })();
