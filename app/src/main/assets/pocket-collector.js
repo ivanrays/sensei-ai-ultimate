@@ -391,16 +391,19 @@
   function isMarketSocket(url) {
     try {
       const parsed = new URL(String(url || ""), location.href);
-      const value = String(url || "").toLowerCase();
       const hostname = parsed.hostname.toLowerCase();
-      return hostname === "po.market" || hostname.endsWith(".po.market") ||
-        value.includes("po.market") || value.includes("pocketoption") || value.includes("/socket.io");
+      return hostname === "po.market" || hostname.endsWith(".po.market");
     } catch { return false; }
   }
 
   function registerSocket(socket, url) {
     if (socketMeta.has(socket)) return;
     socketMeta.set(socket, { url: String(url || ""), market: isMarketSocket(url), pending: null });
+    if (isMarketSocket(url)) {
+      socket.addEventListener("open", () => status("WebSocket Pocket Option подключён · ожидаю авторизацию"));
+      socket.addEventListener("close", () => status("WebSocket Pocket Option закрыт · ожидаю переподключение"));
+      socket.addEventListener("error", () => status("Ошибка WebSocket Pocket Option"));
+    }
     socket.addEventListener("message", event => { void handleRaw(socket, event.data, "in"); });
   }
 
