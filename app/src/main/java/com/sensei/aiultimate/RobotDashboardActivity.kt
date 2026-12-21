@@ -119,6 +119,7 @@ class RobotDashboardActivity : Activity() {
     }
 
     private fun WebView.configureWebView() {
+        addJavascriptInterface(SenseiSharedStorageBridge(this@RobotDashboardActivity), "SenseiStorage")
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         settings.databaseEnabled = true
