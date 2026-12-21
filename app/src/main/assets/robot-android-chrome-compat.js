@@ -91,7 +91,7 @@
   };
   const localServerState = () => ({
     platform: "SENSEI_ANDROID",
-    access: { tier: "FREE", premium: false, authenticated: false, localOnly: true },
+    access: { tier: "FREE", premium: false, authenticated: false, autoTrading: false, localOnly: true },
     entitlement: {
       tier: "FREE", premium: false, maxAssets: 3,
       features: { strategyBuilder: true, strategyTester: false, autoTrading: false }
@@ -151,7 +151,7 @@
     if (type === "PT_GET_SERVER_STATE" || type === "PT_SERVER_SYNC" || type === "PO_GET_ACCESS_STATE") {
       const state = localServerState();
       await chrome.storage.local.set({ ptServerState: state });
-      return { ok: true, serverState: state, state, entitlement: state.entitlement, access: state.access, strategies: [] };
+      return { ok: true, serverState: state, state, entitlement: state.entitlement, access: state.access, limits: { maxAssets: 3, autoTrading: false }, strategies: [] };
     }
     if (type === "PT_SAVE_CUSTOM_STRATEGY") {
       const payload = message.payload || {};
