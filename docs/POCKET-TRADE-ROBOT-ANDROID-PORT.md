@@ -41,3 +41,15 @@ The dashboard sends these principal message families:
 - Chart timeframe and trade expiry remain independent settings.
 - A connected WebSocket is not proof of fresh market data. Mark the feed LIVE only after recent upstream ticks with valid symbol, timestamp and price are observed.
 - No automatic trade execution is considered ready until DEMO order open/close reconciliation passes.
+
+
+## Port work added
+
+- `robot-page-bridge-adapter.js` translates the original page bridge's `PAGE_STATE` and `PAGE_MARKET_DATA` events into the Android JavaScript interface and exposes `SenseiRobot.command()`.
+- `SenseiCollectorBridge.kt` accepts normalized market ticks and public connection state only. It does not accept Pocket Option cookies, auth payloads or session tokens.
+- `robot-android-chrome-compat.js` is the first Android-side compatibility layer for the dashboard's extension APIs: local/session storage, storage change listeners, runtime messaging and tab messaging. It routes the supported Pocket commands to `SenseiRobot.command()` and deliberately disables Robot-owned server/licensing functions.
+- The compatibility layer is not yet active in the APK because the original dashboard assets and the original `page-bridge.js` have not yet been bundled. The current APK still uses the fallback collector. Do not treat this stage as a completed dashboard port.
+
+## Message contract notes from source inspection
+
+The original page bridge handles `GET_STATE/PING`, `CONNECT`, `DISCONNECT`, `TRADE`, `SUBSCRIBE`, `CACHE_MODE`, `HISTORY` and `CLEAR_LOG`. The Android compatibility runtime currently routes only the safe dashboard subset and history/timeframe requests. Strategy CRUD, strategy tester, diagnostics, profit/trade ledger, and Android lifecycle messages still require native implementations before the original dashboard can run end-to-end.
