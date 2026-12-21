@@ -91,8 +91,11 @@
   };
   const localServerState = () => ({
     platform: "SENSEI_ANDROID",
-    access: { tier: "FREE", premium: false, authenticated: false },
-    entitlement: { tier: "FREE", premium: false, maxAssets: 3 },
+    access: { tier: "FREE", premium: false, authenticated: false, localOnly: true },
+    entitlement: {
+      tier: "FREE", premium: false, maxAssets: 3,
+      features: { strategyBuilder: true, strategyTester: false, autoTrading: false }
+    },
     strategies: [],
     localOnly: true
   });
