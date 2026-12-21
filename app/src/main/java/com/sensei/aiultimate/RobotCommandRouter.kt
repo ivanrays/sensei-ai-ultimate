@@ -50,6 +50,8 @@ object RobotCommandRouter {
         }
     }
 
+    fun replayStorageSnapshot() { main.post { broadcastStorageSnapshot() } }
+
     private fun broadcastStorageSnapshot() {
         val terminal = terminalRef?.get() ?: return
         val snapshot = storageSnapshot.toString()
