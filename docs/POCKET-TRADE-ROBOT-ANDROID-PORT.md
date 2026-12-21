@@ -125,3 +125,17 @@ Implemented in the Android host:
 The repository still does not contain the original `robot-dashboard/content.js` or `robot-dashboard/page-bridge.js` source assets. The host now detects this and reports that the original content controller is not included; it does not pretend the strategy engine is running. The original source archive remains available in the working analysis environment, but the current GitHub connector cannot transfer a local binary/archive directly into repository assets. Until the source files are actually committed, this is Android runtime groundwork, not a completed full port. The remaining message families for market-cache snapshots, server signal subscriptions, tester history and SENSEI trade authorization also require their real implementations; unsupported operations must continue to fail explicitly.
 
 Build note: workflow run `50808402692` compiled the first isolated-world host/runtime changes and uploaded artifact `17440509365`. Later message-dispatch refinements and the 0.4.3 version bump were committed after that run, so they still require a fresh CI build before the newer APK can be called verified.
+
+
+## Source archive packaging hook (0.4.4)
+
+The Android Gradle build now looks for `robot-source.zip` at the repository root.
+When present, it extracts the original root-level extension files into the generated
+`assets/robot-dashboard/` directory, preserving the original dashboard CSS/JS,
+i18n, page bridge, content controller, icons and branding assets. The duplicate
+`ext/` subtree in the supplied archive is ignored. The build fails if any of
+`dashboard.html`, `dashboard.js`, `page-bridge.js` or `content.js` is missing.
+
+This keeps the source archive out of the APK while bundling the unpacked files as
+normal Android assets. Without `robot-source.zip`, the build intentionally retains
+the existing fallback collector and does not claim that the original engine is loaded.
