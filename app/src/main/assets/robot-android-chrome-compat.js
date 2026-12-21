@@ -8,7 +8,8 @@
   window.__SENSEI_ROBOT_CHROME_COMPAT__ = true;
 
   const PREFIX = "sensei.robot.storage.";
-  const listeners = new Set();
+  const storageListeners = new Set();
+  const messageListeners = new Set();
   const clone = value => value == null ? value : JSON.parse(JSON.stringify(value));
   const readArea = area => {
     const out = {};
@@ -21,7 +22,7 @@
   };
   const emitStorage = (changes, area) => {
     if (!Object.keys(changes).length) return;
-    for (const fn of listeners) { try { fn(clone(changes), area); } catch (e) { console.warn("[SENSEI] storage listener", e); } }
+    for (const fn of storageListeners) { try { fn(clone(changes), area); } catch (e) { console.warn("[SENSEI] storage listener", e); } }
   };
   function storageArea(area) {
     return {
@@ -159,9 +160,9 @@
   runtime.getURL = path => new URL(path, location.href).href;
   runtime.reload = () => location.reload();
   runtime.onMessage = runtime.onMessage || {
-    addListener(fn) { if (typeof fn === "function") listeners.add(fn); },
-    removeListener(fn) { listeners.delete(fn); },
-    hasListener(fn) { return listeners.has(fn); }
+    addListener(fn) { if (typeof fn === "function") messageListeners.add(fn); },
+    removeListener(fn) { messageListeners.delete(fn); },
+    hasListener(fn) { return messageListeners.has(fn); }
   };
   runtime.sendMessage = (message, callback) => {
     const promise = sendToPocket(message);
@@ -172,9 +173,9 @@
   storage.local = storageArea("local");
   storage.session = storageArea("session");
   storage.onChanged = {
-    addListener(fn) { if (typeof fn === "function") listeners.add(fn); },
-    removeListener(fn) { listeners.delete(fn); },
-    hasListener(fn) { return listeners.has(fn); }
+    addListener(fn) { if (typeof fn === "function") storageListeners.add(fn); },
+    removeListener(fn) { storageListeners.delete(fn); },
+    hasListener(fn) { return storageListeners.has(fn); }
   };
   const tabs = chrome.tabs = chrome.tabs || {};
   tabs.sendMessage = (_tabId, message, callback) => {
