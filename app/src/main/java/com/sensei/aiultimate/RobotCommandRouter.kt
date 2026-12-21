@@ -13,9 +13,51 @@ object RobotCommandRouter {
     private val main = Handler(Looper.getMainLooper())
     private val sequence = AtomicLong(0)
     private val pending = ConcurrentHashMap<String, (String) -> Unit>()
+    private val storageSnapshot = JSONObject().put("local", JSONObject()).put("session", JSONObject())
     @Volatile private var terminalRef: WeakReference<WebView>? = null
 
-    fun attach(webView: WebView) { terminalRef = WeakReference(webView) }
+    fun attach(webView: WebView) {
+        terminalRef = WeakReference(webView)
+        main.post { broadcastStorageSnapshot() }
+    }
+
+    /** Receives the dashboard's on-device storage snapshot and mirrors it into the isolated content world. */
+    fun syncStorageSnapshot(snapshotJson: String) {
+        main.post {
+            val incoming = runCatching { JSONObject(snapshotJson) }.getOrElse { JSONObject() }
+            for (area in listOf("local", "session")) {
+                val values = incoming.optJSONObject(area) ?: JSONObject()
+                storageSnapshot.put(area, values)
+            }
+            broadcastStorageSnapshot()
+        }
+    }
+
+    fun syncStorage(areaValue: String, key: String, valueJson: String, removed: Boolean) {
+        main.post {
+            val area = if (areaValue == "session") "session" else "local"
+            val values = storageSnapshot.optJSONObject(area) ?: JSONObject().also { storageSnapshot.put(area, it) }
+            if (key == "__CLEAR__") {
+                storageSnapshot.put(area, JSONObject())
+            } else if (key.isNotBlank()) {
+                if (removed) values.remove(key)
+                else {
+                    val value = runCatching { org.json.JSONTokener(valueJson).nextValue() }.getOrNull()
+                    if (value != null) values.put(key, value)
+                }
+            }
+            broadcastStorageSnapshot()
+        }
+    }
+
+    private fun broadcastStorageSnapshot() {
+        val terminal = terminalRef?.get() ?: return
+        val snapshot = storageSnapshot.toString()
+        terminal.evaluateJavascript(
+            "window.postMessage({__SENSEI_CONTENT_RUNTIME__:'STORAGE_SYNC',snapshot:$snapshot},'*');",
+            null
+        )
+    }
 
     fun detach(webView: WebView) {
         if (terminalRef?.get() === webView) terminalRef = null
