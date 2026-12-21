@@ -68,17 +68,25 @@ class SenseiCollectorBridge(
         for (i in 0 until ticks.length()) {
             val tick = ticks.optJSONObject(i) ?: continue
             val symbol = tick.optString("asset", asset).trim().uppercase()
-            val time = tick.optLong("time", 0L)
+            val rawTime = tick.optLong("time", 0L)
+            val timestampMs = when {
+                rawTime <= 0L -> 0L
+                rawTime < 10_000_000_000L -> rawTime * 1000L
+                rawTime > 10_000_000_000_000L -> rawTime / 1000L
+                else -> rawTime
+            }
             val price = tick.optDouble("price", Double.NaN)
-            if (symbol.isBlank() || time <= 0L || !price.isFinite() || price <= 0.0) continue
-            val key = "$symbol|$time|$price"
+            if (symbol.isBlank() || timestampMs <= 0L || !price.isFinite() || price <= 0.0) continue
+            val key = "$symbol|$timestampMs|$price"
             if (!sentRobotTicks.add(key)) continue
+            val source = tick.optString("source", "pocket-option-live")
+                .takeIf { it.isNotBlank() && it != "null" } ?: "pocket-option-live"
             batch.put(JSONObject().apply {
                 put("symbol", symbol)
-                put("timestamp", time)
+                put("timestamp", timestampMs)
                 put("price", price)
                 put("volume", 0)
-                put("source", tick.optString("source").ifBlank { "pocket-option-live" })
+                put("source", source)
             })
         }
         while (sentRobotTicks.size > 12000) {
