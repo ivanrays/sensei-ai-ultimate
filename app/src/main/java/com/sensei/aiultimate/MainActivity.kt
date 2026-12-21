@@ -122,6 +122,13 @@ class MainActivity : Activity() {
         }
         root.addView(pocket, matchWrap())
 
+        val strategies = Button(this).apply {
+            text = "СТРАТЕГИИ · НАСТРОЙКИ · РИСК"
+            isAllCaps = false
+            setOnClickListener { startActivity(Intent(this@MainActivity, StrategyStudioActivity::class.java)) }
+        }
+        root.addView(strategies, matchWrap())
+
         val analyze = Button(this).apply {
             text = "АНАЛИЗИРОВАТЬ СКРИНШОТ"
             isAllCaps = false
