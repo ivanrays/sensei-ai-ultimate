@@ -76,7 +76,10 @@
   const commandMap = {
     PO_CONNECT: "CONNECT", PO_DISCONNECT: "DISCONNECT", PO_SUBSCRIBE: "SUBSCRIBE",
     PO_TRADE: "TRADE", PO_GET_STATE: "GET_STATE", PT_FORCE_TIMEFRAME_RESUBSCRIBE: "SUBSCRIBE",
-    PT_TESTER_COLLECT_HISTORY: "HISTORY"
+    PT_TESTER_COLLECT_HISTORY: "PT_TESTER_COLLECT_HISTORY",
+    PO_GET_LIVE_BROKER_STATS: "PO_GET_LIVE_BROKER_STATS",
+    PO_GET_DIAGNOSTICS: "PO_GET_DIAGNOSTICS",
+    PO_CLEAR_LOG: "PO_CLEAR_LOG"
   };
   const localServerState = () => ({
     platform: "SENSEI_ANDROID",
@@ -98,13 +101,38 @@
   async function sendToPocket(message = {}) {
     const type = String(message.type || "");
     if (type === "PO_FIND_TAB") return { ok: true, tab: { id: 1, title: "Pocket Option", url: location.href, status: "complete" } };
-    if (type === "PO_GET_LAST_STATE" || type === "PO_GET_STATE") {
+    if (type === "PO_GET_LAST_STATE" || type === "PO_GET_STATE" || type === "PO_GET_DIAGNOSTICS") {
       let live = null;
       try { live = await window.SenseiRobot?.command("GET_STATE"); } catch (_) {}
       const stored = await chrome.storage.local.get(["poBridgeState", "poProfitStats"]);
       const state = live?.state || stored.poBridgeState || null;
       if (state) await chrome.storage.local.set({ poBridgeState: state });
+      if (type === "PO_GET_DIAGNOSTICS") return { ok: true, diagnostics: state || {}, localOnly: true };
       return { ok: true, state, profitStats: stored.poProfitStats || null };
+    }
+    if (type === "PO_GET_LIVE_BROKER_STATS") {
+      try { return await window.SenseiRobot.command("PO_GET_LIVE_BROKER_STATS"); }
+      catch (error) { return { ok: false, error: String(error?.message || error) }; }
+    }
+    if (type === "PO_GET_PROFIT_STATS") {
+      const stored = await chrome.storage.local.get(["poBridgeState", "poProfitStats"]);
+      return { ok: true, profitStats: stored.poProfitStats || stored.poBridgeState?.trades?.statistics || null, localOnly: true };
+    }
+    if (type === "PO_RESET_PROFIT_STATS") {
+      await chrome.storage.local.remove("poProfitStats");
+      return { ok: true, profitStats: null, localOnly: true };
+    }
+    if (type === "PT_GET_TRADE_LEDGER") {
+      const stored = await chrome.storage.local.get("senseiTradeLedger");
+      return { ok: true, ledger: Array.isArray(stored.senseiTradeLedger) ? stored.senseiTradeLedger : [], localOnly: true };
+    }
+    if (type === "PO_RESET_TRADE_LEDGER") {
+      await chrome.storage.local.set({ senseiTradeLedger: [] });
+      return { ok: true, ledger: [], localOnly: true };
+    }
+    if (type === "PO_CLEAR_LOG") {
+      try { return await window.SenseiRobot.command("PO_CLEAR_LOG"); }
+      catch (error) { return { ok: false, error: String(error?.message || error) }; }
     }
     if (type === "PO_ENSURE_TAB_BRIDGE") return { ok: true, tabId: 1, bridge: Boolean(window.SenseiRobot) };
     if (type === "PO_RELOAD_TAB") { location.reload(); return { ok: true }; }
@@ -138,6 +166,15 @@
     if (type === "PT_STRATEGY_TESTER_CONFIG") {
       const settings = await getSettings();
       return { ok: true, strategies: Array.isArray(settings.builderStrategies) ? settings.builderStrategies : [], entitlement: localServerState().entitlement, localOnly: true };
+    }
+    if (type === "PT_GET_LEGAL_CONSENT") {
+      const stored = await chrome.storage.local.get("senseiLegalConsent");
+      return { ok: true, consent: stored.senseiLegalConsent || null, localOnly: true };
+    }
+    if (type === "PT_ACCEPT_LEGAL_CONSENT") {
+      const consent = { accepted: true, acceptedAt: Date.now(), version: "sensei-local-1" };
+      await chrome.storage.local.set({ senseiLegalConsent: consent });
+      return { ok: true, consent, localOnly: true };
     }
     if (type === "PT_GET_SIGNAL_DIAGNOSTICS") {
       const stored = await chrome.storage.local.get(["ptSignalDiagnostics", "poBridgeState"]);
