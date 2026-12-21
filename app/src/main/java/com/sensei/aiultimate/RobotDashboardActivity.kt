@@ -66,6 +66,7 @@ class RobotDashboardActivity : Activity() {
         stage = FrameLayout(this)
         dashboard = WebView(this).apply {
             configureWebView()
+            addJavascriptInterface(SenseiSharedStorageBridge(this@RobotDashboardActivity), "SenseiStorage")
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
         }
         terminal = WebView(this).apply {
@@ -119,7 +120,6 @@ class RobotDashboardActivity : Activity() {
     }
 
     private fun WebView.configureWebView() {
-        addJavascriptInterface(SenseiSharedStorageBridge(this@RobotDashboardActivity), "SenseiStorage")
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         settings.databaseEnabled = true
@@ -169,6 +169,16 @@ class RobotDashboardActivity : Activity() {
         }
         val bootstrap = """
             <script src="../robot-android-chrome-compat.js"></script>
+            <script>
+              window.addEventListener('load', function () {
+                try {
+                  window.SenseiDashboardNative?.syncStorageSnapshot(JSON.stringify({
+                    local: JSON.parse(window.SenseiStorage.getAll('local') || '{}'),
+                    session: JSON.parse(window.SenseiStorage.getAll('session') || '{}')
+                  }));
+                } catch (error) { console.warn('[SENSEI] initial storage sync failed', error); }
+              });
+            </script>
             <link rel="stylesheet" href="../robot-dashboard-mobile.css">
         """.trimIndent()
         val headMatch = Regex("<head[^>]*>", RegexOption.IGNORE_CASE).find(html)
