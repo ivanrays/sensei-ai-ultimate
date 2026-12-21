@@ -34,7 +34,10 @@
   let scanTimer = 0;
   let flushTimer = 0;
   let scanPeriod = 60;
-  let currentAsset = null;
+  let visibleAsset = null;
+  let scannerAsset = null;
+  let historyPending = false;
+  let historyTimeout = 0;
   let lastStatus = "";
   let receivedLive = 0;
   let receivedHistory = 0;
@@ -260,18 +263,38 @@
     }
     const list = Array.from(symbols);
     if (!list.length) return scheduleScan(1200);
+    if (historyPending) { scheduleScan(180); return; }
     const asset = list[scannerIndex % list.length];
     scannerIndex = (scannerIndex + 1) % list.length;
-    currentAsset = asset;
+    scannerAsset = asset;
+    historyPending = true;
     try {
       scanner.send('42["changeSymbol",' + JSON.stringify({ asset, period: scanPeriod }) + "]");
-    } catch {}
-    scheduleScan(950);
+      if (historyTimeout) clearTimeout(historyTimeout);
+      historyTimeout = setTimeout(() => {
+        historyPending = false;
+        scheduleScan(100);
+      }, 4200);
+    } catch {
+      historyPending = false;
+      scheduleScan(500);
+    }
   }
 
   async function handleScannerRaw(raw) {
     const text = await decodeRaw(raw);
     if (!text) return;
+    if (raw !== text && scanner.__senseiPending) {
+      let attachment;
+      try { attachment = JSON.parse(text); } catch { attachment = text; }
+      scanner.__senseiPending.parts.push(attachment);
+      if (scanner.__senseiPending.parts.length >= scanner.__senseiPending.expected) {
+        const packet = replacePlaceholders(scanner.__senseiPending.frame.packet, scanner.__senseiPending.parts);
+        scanner.__senseiPending = null;
+        handleMarketEvent(packet[0], packet[1], "pocket-option-history");
+      }
+      return;
+    }
     if (text === "2") { try { nativeSend.call(scanner, "3"); } catch {} return; }
     if (text.startsWith("0") && !text.startsWith("40")) {
       try { nativeSend.call(scanner, "40"); } catch {}
@@ -308,8 +331,14 @@
     }
     const frame = parseEventFrame(text);
     if (!frame) return;
-    if (direction === "out" && frame.event === "auth") {
+    if (direction === "out" && socket !== scanner && frame.event === "auth") {
       captureAuth(frame.payload, socket);
+      return;
+    }
+    if (direction === "out" && socket !== scanner && frame.event === "changeSymbol") {
+      visibleAsset = normalizeSymbol(frame.payload?.asset) || visibleAsset;
+      const period = Number(frame.payload?.period);
+      if (Number.isFinite(period) && period > 0) scanPeriod = Math.min(900, Math.max(5, Math.floor(period)));
       return;
     }
     if (direction !== "in") return;
@@ -328,13 +357,19 @@
       return;
     }
     if (event === "updateStream") {
-      const count = extractTicks(payload, "pocket-option-live");
-      if (count && !scanner) status("Получаю live-котировки открытого графика");
+      const fallback = source === "pocket-option-history" ? scannerAsset : visibleAsset;
+      extractTicks(payload, source, fallback);
       return;
     }
     if (event === "updateHistoryNewFast" || event === "updateHistoryNew" ||
         event === "updateHistory" || event === "loadHistoryPeriod") {
-      extractTicks(payload, "pocket-option-history");
+      extractTicks(payload, "pocket-option-history", scannerAsset);
+      if (source === "pocket-option-history") {
+        historyPending = false;
+        if (historyTimeout) clearTimeout(historyTimeout);
+        historyTimeout = 0;
+        scheduleScan(180);
+      }
       return;
     }
     if (event === "successauth" || event === "auth/success") {
