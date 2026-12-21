@@ -20,6 +20,7 @@ class StrategyStudioActivity : Activity() {
     private val fields = linkedMapOf<String, EditText>()
     private val selectors = linkedMapOf<String, Spinner>()
     private var autoTradeSwitch: Switch? = null
+    private var martingaleCheck: CheckBox? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -108,6 +109,7 @@ class StrategyStudioActivity : Activity() {
             isChecked = prefs.getBoolean("martingale", false)
             buttonTintList = android.content.res.ColorStateList.valueOf(accent)
         }
+        martingaleCheck = martingale
         panel(root).addView(martingale)
         field(root, "martingaleMultiplier", "Множитель Мартингейла", "2.0", "2.0", true)
         field(root, "martingaleSteps", "Количество шагов", "2", "2", true)
@@ -210,7 +212,7 @@ class StrategyStudioActivity : Activity() {
         val editor = prefs.edit()
         selectors.forEach { (key, spinner) -> editor.putString(key, spinner.selectedItem?.toString().orEmpty()) }
         fields.forEach { (key, edit) -> editor.putString(key, edit.text.toString().trim()) }
-        editor.putBoolean("martingale", findMartingaleValue())
+        editor.putBoolean("martingale", martingaleCheck?.isChecked == true)
         editor.apply()
         AlertDialog.Builder(this)
             .setTitle("Настройки сохранены")
@@ -219,8 +221,6 @@ class StrategyStudioActivity : Activity() {
             .show()
     }
 
-    private fun findMartingaleValue(): Boolean =
-        prefs.getBoolean("martingale", false)
 
     private fun matchWrap() = LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
