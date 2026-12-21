@@ -60,6 +60,11 @@ class SenseiCollectorBridge(
         }
     }
 
+    @JavascriptInterface
+    fun postDashboardCommandResult(requestId: String, resultJson: String) {
+        RobotCommandRouter.complete(requestId.take(100), resultJson.take(20000))
+    }
+
     private fun forwardRobotTicks(snapshot: JSONObject?) {
         if (snapshot == null) return
         val asset = snapshot.optString("asset").trim().uppercase()
