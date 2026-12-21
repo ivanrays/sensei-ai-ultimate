@@ -46,8 +46,7 @@
         const changes = {};
         for (const [key, value] of Object.entries(items || {})) {
           const storageKey = PREFIX + area + "." + key;
-          let oldValue;
-          try { oldValue = JSON.parse(localStorage.getItem(storageKey)); } catch (_) {}
+          const oldValue = readArea(area)[key];
           if (window.SenseiStorage && typeof window.SenseiStorage.put === "function") window.SenseiStorage.put(area, key, JSON.stringify(value));\n          else localStorage.setItem(storageKey, JSON.stringify(value));
           changes[key] = { oldValue: clone(oldValue), newValue: clone(value) };
         }
@@ -60,8 +59,7 @@
         const changes = {};
         for (const key of keys || []) {
           const storageKey = PREFIX + area + "." + key;
-          let oldValue;
-          try { oldValue = JSON.parse(localStorage.getItem(storageKey)); } catch (_) {}
+          const oldValue = readArea(area)[key];
           if (window.SenseiStorage && typeof window.SenseiStorage.remove === "function") window.SenseiStorage.remove(area, key);\n          else localStorage.removeItem(storageKey);
           if (oldValue !== undefined) changes[key] = { oldValue: clone(oldValue) };
         }
@@ -137,7 +135,7 @@
     if (type === "PO_RELOAD_TAB") { location.reload(); return { ok: true }; }
     if (type === "PO_FOCUS_TAB") return { ok: true, tabId: 1 };
     if (type === "PT_GET_RUNTIME_INFO") return { ok: true, platform: "android-webview", app: "SENSEI", robotCompatibility: "local-port" };
-    if (type === "PT_GET_SERVER_STATE" || type === "PO_GET_ACCESS_STATE") {
+    if (type === "PT_GET_SERVER_STATE" || type === "PT_SERVER_SYNC" || type === "PO_GET_ACCESS_STATE") {
       const state = localServerState();
       await chrome.storage.local.set({ ptServerState: state });
       return { ok: true, serverState: state, state, entitlement: state.entitlement, access: state.access, strategies: [] };
