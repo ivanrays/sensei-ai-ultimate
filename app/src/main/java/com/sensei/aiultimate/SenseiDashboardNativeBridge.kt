@@ -12,4 +12,11 @@ class SenseiDashboardNativeBridge(
             dispatchResult(requestId, result)
         }
     }
+
+    @JavascriptInterface
+    fun commandContent(messageJson: String, requestId: String) {
+        RobotCommandRouter.dispatchContentMessage(messageJson) { result ->
+            dispatchResult(requestId, result)
+        }
+    }
 }
