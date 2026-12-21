@@ -33,9 +33,12 @@ class RobotContentRuntimeBridge(
             }
             "PO_GET_STATE", "PO_GET_LAST_STATE" -> route("GET_STATE", JSONObject(), id)
             "PO_GET_ACCESS_STATE" -> respond(id, JSONObject().put("ok", true)
-                .put("access", JSONObject().put("tier", "FREE").put("premium", false).put("authenticated", false))
-                .put("entitlement", JSONObject().put("tier", "FREE").put("premium", false).put("maxAssets", 1))
-                .put("limits", JSONObject().put("maxAssets", 1)).put("localOnly", true))
+                .put("access", JSONObject().put("tier", "FREE").put("premium", false).put("authenticated", false).put("localOnly", true))
+                .put("entitlement", JSONObject()
+                    .put("tier", "FREE").put("premium", false).put("maxAssets", 3)
+                    .put("features", JSONObject()
+                        .put("strategyBuilder", true).put("strategyTester", false).put("autoTrading", false)))
+                .put("limits", JSONObject().put("maxAssets", 3)).put("localOnly", true))
             "PO_FIND_TAB", "PO_ENSURE_TAB_BRIDGE", "PO_FOCUS_TAB" ->
                 respond(id, JSONObject().put("ok", true).put("tabId", 1).put("platform", "android-webview"))
             "PO_RELOAD_TAB" -> respond(id, JSONObject().put("ok", false).put("error", "RELOAD_REQUIRES_USER_ACTION"))
