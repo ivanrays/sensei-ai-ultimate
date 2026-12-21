@@ -37,7 +37,7 @@ class PocketTerminalActivity : Activity() {
             setBackgroundColor(Color.rgb(9, 13, 24))
         }
         val header = TextView(this).apply {
-            text = "SENSEI · POCKET OPTION COLLECTOR"
+            text = "SENSEI · POCKET OPTION"
             setTextColor(Color.WHITE)
             textSize = 17f
             setPadding(16, 16, 16, 10)
@@ -71,7 +71,7 @@ class PocketTerminalActivity : Activity() {
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
                     if (status.text.isNullOrBlank() || status.text.startsWith("Подготовка")) {
-                        status.text = "Терминал загружен · ожидаю событие авторизации Pocket Option"
+                        status.text = "Терминал загружен · ожидаю подтверждение авторизации Pocket Option"
                     }
                 }
             }
@@ -107,7 +107,7 @@ class PocketTerminalActivity : Activity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Подключение SENSEI MARKET")
-            .setMessage("Вставь значение секрета COLLECTOR_INGEST_TOKEN из настроек Cloudflare Worker. Токен хранится только на этом телефоне и не передаётся Pocket Option.")
+            .setMessage("Токен хранится только на этом телефоне и используется для отправки нормализованных рыночных данных. Данные авторизации Pocket Option на сервер не отправляются.")
             .setView(input)
             .setCancelable(false)
             .setPositiveButton("СОХРАНИТЬ И ОТКРЫТЬ") { _, _ ->
@@ -124,22 +124,37 @@ class PocketTerminalActivity : Activity() {
     }
 
     private fun loadTerminal() {
-        val script = try {
-            assets.open("pocket-collector.js").bufferedReader().use { it.readText() }
-        } catch (error: Exception) {
-            status.text = "Не найден модуль сборщика: ${error.message}"
-            return
-        }
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            status.text = "Обнови Android System WebView: требуется запуск сборщика до загрузки графика."
+            status.text = "Обнови Android System WebView: требуется запуск скрипта до загрузки графика."
             return
         }
-        WebViewCompat.addDocumentStartJavaScript(
-            webView,
-            script,
-            setOf("https://*.pocketoption.com", "https://pocketoption.com", "https://*.po.trade", "https://po.trade")
+
+        val origins = setOf(
+            "https://*.pocketoption.com", "https://pocketoption.com",
+            "https://*.po.trade", "https://po.trade"
         )
-        status.text = "Сборщик установлен до загрузки страницы · ожидаю WebSocket Pocket Option"
+        val originalRobotBridge = runCatching {
+            assets.open("robot-dashboard/page-bridge.js").bufferedReader().use { it.readText() }
+        }.getOrNull()
+        val robotAdapter = runCatching {
+            assets.open("robot-page-bridge-adapter.js").bufferedReader().use { it.readText() }
+        }.getOrNull()
+
+        if (!originalRobotBridge.isNullOrBlank() && !robotAdapter.isNullOrBlank()) {
+            WebViewCompat.addDocumentStartJavaScript(webView, originalRobotBridge, origins)
+            WebViewCompat.addDocumentStartJavaScript(webView, robotAdapter, origins)
+            status.text = "Оригинальный page-bridge Robot установлен · ожидаю авторизацию и рыночные события"
+        } else {
+            val collector = runCatching {
+                assets.open("pocket-collector.js").bufferedReader().use { it.readText() }
+            }.getOrNull()
+            if (collector.isNullOrBlank()) {
+                status.text = "Не найден ни оригинальный page-bridge, ни резервный сборщик"
+                return
+            }
+            WebViewCompat.addDocumentStartJavaScript(webView, collector, origins)
+            status.text = "Резервный сборщик установлен · оригинальный page-bridge ещё не добавлен в APK"
+        }
         webView.loadUrl("https://pocketoption.com/")
     }
 
