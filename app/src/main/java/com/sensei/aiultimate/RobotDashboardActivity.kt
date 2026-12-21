@@ -130,8 +130,28 @@ class RobotDashboardActivity : Activity() {
         settings.allowContentAccess = true
         settings.userAgentString = settings.userAgentString.replace("; wv", "")
         CookieManager.getInstance().setAcceptCookie(true)
-        webChromeClient = WebChromeClient()
+        webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
+                if (message.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) {
+                    runOnUiThread {
+                        status.text = "WebView JS: ${message.message().take(145)}"
+                    }
+                }
+                return true
+            }
+        }
         webViewClient = object : WebViewClient() {
+            override fun onReceivedError(
+                view: WebView, request: android.webkit.WebResourceRequest,
+                error: android.webkit.WebResourceError
+            ) {
+                if (request.isForMainFrame) {
+                    runOnUiThread {
+                        status.text = "Ошибка загрузки ${request.url.host}: ${error.description}".take(180)
+                    }
+                }
+            }
+
             override fun onPageFinished(view: WebView, url: String) {
                 if (view === terminal) RobotCommandRouter.replayStorageSnapshot()
                 if (view === terminal && (
@@ -182,10 +202,12 @@ class RobotDashboardActivity : Activity() {
             </script>
             <link rel="stylesheet" href="../robot-dashboard-mobile.css">
         """.trimIndent()
-        val headMatch = Regex("<head[^>]*>", RegexOption.IGNORE_CASE).find(html)
-        val patched = if (headMatch != null) {
-            html.replaceRange(headMatch.range, headMatch.value + bootstrap)
-        } else bootstrap + html
+        // Inject compatibility first in the head, but append mobile CSS at the END
+        // of the head so it wins over the original desktop dashboard styles.
+        val headEnd = Regex("</head\\s*>", RegexOption.IGNORE_CASE).find(html)
+        val patched = if (headEnd != null) {
+            html.replaceRange(headEnd.range, bootstrap + headEnd.value)
+        } else html + bootstrap
         dashboard.loadDataWithBaseURL(
             "file:///android_asset/robot-dashboard/",
             patched,
