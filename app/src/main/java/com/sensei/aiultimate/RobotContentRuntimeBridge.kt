@@ -38,7 +38,7 @@ class RobotContentRuntimeBridge(
                     .put("tier", "FREE").put("premium", false).put("maxAssets", 3)
                     .put("features", JSONObject()
                         .put("strategyBuilder", true).put("strategyTester", false).put("autoTrading", false)))
-                .put("limits", JSONObject().put("maxAssets", 3)).put("localOnly", true))
+                .put("limits", JSONObject().put("maxAssets", 3).put("autoTrading", false)).put("localOnly", true))
             "PO_FIND_TAB", "PO_ENSURE_TAB_BRIDGE", "PO_FOCUS_TAB" ->
                 respond(id, JSONObject().put("ok", true).put("tabId", 1).put("platform", "android-webview"))
             "PO_RELOAD_TAB" -> respond(id, JSONObject().put("ok", false).put("error", "RELOAD_REQUIRES_USER_ACTION"))
