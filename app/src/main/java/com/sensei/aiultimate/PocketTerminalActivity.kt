@@ -77,6 +77,16 @@ class PocketTerminalActivity : Activity() {
         root.addView(webView, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ))
+        val changeToken = Button(this).apply {
+            text = "ИЗМЕНИТЬ ТОКЕН ПОДКЛЮЧЕНИЯ"
+            setOnClickListener {
+                prefs.edit().remove("collector_token").apply()
+                promptToken()
+            }
+        }
+        root.addView(changeToken, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
         val back = Button(this).apply {
             text = "НАЗАД В SENSEI"
             setOnClickListener { finish() }
