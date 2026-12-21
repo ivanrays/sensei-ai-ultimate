@@ -67,7 +67,7 @@ val prepareRobotDashboardAssets = tasks.register("prepareRobotDashboardAssets") 
             while (entries.hasMoreElements()) {
                 val entry = entries.nextElement()
                 if (entry.isDirectory) continue
-                val name = entry.name.replace('\\\\', '/').trimStart('/')
+                val name = entry.name.trimStart('/')
                 if (name.startsWith("ext/") || name.startsWith("../") || name.contains("/../")) continue
                 if (name !in allowedRootFiles && !name.startsWith("branding/")) continue
                 val destination = outputRoot.resolve(name).canonicalFile
