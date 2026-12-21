@@ -73,7 +73,71 @@
     };
   }
 
+  function marketCacheKey(asset, period) {
+    return "sensei.robot.market-cache." + encodeURIComponent(String(asset || "").trim()) + "." + Math.max(1, Math.floor(Number(period) || 60));
+  }
+  function normalizeMarketCandle(item) {
+    if (!item || typeof item !== "object") return null;
+    const time = Number(item.time), open = Number(item.open), high = Number(item.high);
+    const low = Number(item.low), close = Number(item.close);
+    if (![time, open, high, low, close].every(Number.isFinite) || time <= 0) return null;
+    const candle = { time, open, high, low, close };
+    const volume = Number(item.volume);
+    if (Number.isFinite(volume)) candle.volume = volume;
+    return candle;
+  }
+  function handleLocalMarketCache(message) {
+    const payload = message?.payload || {};
+    const type = String(message?.type || "");
+    if (type === "PT_MARKET_CACHE_GET") {
+      const period = Math.max(1, Math.floor(Number(payload.period) || 60));
+      const assets = [...new Set((Array.isArray(payload.assets) ? payload.assets : [])
+        .map(value => String(value || "").trim()).filter(Boolean))].slice(0, 250);
+      const records = {};
+      for (const asset of assets) {
+        try {
+          const record = JSON.parse(localStorage.getItem(marketCacheKey(asset, period)) || "null");
+          if (record && Date.now() - Number(record.savedAt || 0) <= 7 * 24 * 60 * 60 * 1000) records[asset] = record;
+        } catch (_) {}
+      }
+      return { ok: true, records, localOnly: true };
+    }
+    if (type === "PT_MARKET_CACHE_PUT") {
+      const asset = String(payload.asset || "").trim();
+      const period = Math.max(1, Math.floor(Number(payload.period) || 60));
+      if (!asset || !Array.isArray(payload.historyItems)) return { ok: true, saved: false, reason: "invalid_payload", localOnly: true };
+      const historyItems = payload.historyItems.slice(-240).map(normalizeMarketCandle).filter(Boolean);
+      if (historyItems.length < 20) return { ok: true, saved: false, candles: historyItems.length, localOnly: true };
+      const record = {
+        key: asset + "|" + period, asset, period, savedAt: Date.now(),
+        lastCandleTime: Number(historyItems[historyItems.length - 1].time), historyItems
+      };
+      try {
+        localStorage.setItem(marketCacheKey(asset, period), JSON.stringify(record));
+        return { ok: true, saved: true, candles: historyItems.length, localOnly: true };
+      } catch (error) {
+        return { ok: false, saved: false, error: "LOCAL_MARKET_CACHE_FULL", detail: String(error?.message || error) };
+      }
+    }
+    if (type === "PT_MARKET_CACHE_CLEAR") {
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.startsWith("sensei.robot.market-cache.")) keys.push(key);
+      }
+      for (const key of keys) localStorage.removeItem(key);
+      return { ok: true, cleared: true, localOnly: true };
+    }
+    return null;
+  }
+
   function sendNative(message, callback) {
+    const localResult = handleLocalMarketCache(message);
+    if (localResult) {
+      const localPromise = Promise.resolve(localResult);
+      if (typeof callback === "function") localPromise.then(callback);
+      return localPromise;
+    }
     const id = "content-" + (++sequence);
     const promise = new Promise(resolve => {
       pending.set(id, resolve);
