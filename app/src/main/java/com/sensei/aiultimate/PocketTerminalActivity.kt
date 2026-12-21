@@ -70,7 +70,7 @@ class PocketTerminalActivity : Activity() {
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
-                    status.text = "Pocket Option открыт · войди в аккаунт. Сбор начнётся после авторизации."
+                    status.text = "Терминал загружен · ожидаю подтверждение авторизации от Pocket Option"
                 }
             }
         }
@@ -137,7 +137,7 @@ class PocketTerminalActivity : Activity() {
             script,
             setOf("https://*.pocketoption.com", "https://pocketoption.com", "https://*.po.trade", "https://po.trade")
         )
-        status.text = "Сборщик установлен до загрузки графика. Войди в Pocket Option."
+        status.text = "Сборщик установлен до загрузки страницы · ожидаю WebSocket Pocket Option"
         webView.loadUrl("https://pocketoption.com/")
     }
 
