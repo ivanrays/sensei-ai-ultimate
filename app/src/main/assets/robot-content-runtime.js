@@ -102,11 +102,43 @@
   window.addEventListener("message", event => {
     if (event.source !== window) return;
     const data = event.data;
-    if (!data || data.__SENSEI_CONTENT_RUNTIME__ !== "RESPONSE") return;
-    const resolve = pending.get(String(data.id));
-    if (!resolve) return;
-    pending.delete(String(data.id));
-    resolve(data.response || { ok: false, error: "EMPTY_NATIVE_RESPONSE" });
+    if (!data || typeof data !== "object") return;
+    if (data.__SENSEI_CONTENT_RUNTIME__ === "RESPONSE") {
+      const resolve = pending.get(String(data.id));
+      if (!resolve) return;
+      pending.delete(String(data.id));
+      resolve(data.response || { ok: false, error: "EMPTY_NATIVE_RESPONSE" });
+      return;
+    }
+    if (data.__SENSEI_CONTENT_RUNTIME__ !== "DISPATCH") return;
+    const message = data.message || {};
+    const id = String(data.id || "");
+    let answered = false;
+    const sendResponse = response => {
+      if (answered) return;
+      answered = true;
+      try {
+        globalThis.SenseiContentNative?.postContentResponse(
+          id, JSON.stringify(response == null ? { ok: true } : response)
+        );
+      } catch (_) {}
+    };
+    if (!messageListeners.size) {
+      sendResponse({ ok: false, error: "CONTENT_CONTROLLER_NOT_READY" });
+      return;
+    }
+    for (const listener of [...messageListeners]) {
+      try {
+        const result = listener(message, { id: "sensei-android", url: location.href }, sendResponse);
+        if (result && typeof result.then === "function") result.then(value => {
+          if (value !== undefined) sendResponse(value);
+        }).catch(error => sendResponse({ ok: false, error: String(error?.message || error) }));
+        else if (result !== true && result !== undefined && !answered) sendResponse(result);
+      } catch (error) {
+        sendResponse({ ok: false, error: String(error?.message || error) });
+      }
+    }
+    if (!answered) setTimeout(() => sendResponse({ ok: false, error: "CONTENT_LISTENER_NO_RESPONSE" }), 16000);
   });
 
   const chromeApi = globalThis.chrome || (globalThis.chrome = {});
