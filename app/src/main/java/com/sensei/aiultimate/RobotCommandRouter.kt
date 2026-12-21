@@ -26,6 +26,42 @@ object RobotCommandRouter {
         main.post { callback(resultJson) }
     }
 
+
+    /** Dispatches a Chrome-extension-style message to the isolated content world. */
+    fun dispatchContentMessage(messageJson: String, callback: (String) -> Unit) {
+        main.post {
+            val terminal = terminalRef?.get()
+            if (terminal == null) {
+                callback(JSONObject().put("ok", false).put("error", "POCKET_WEBVIEW_NOT_ATTACHED").toString())
+                return@post
+            }
+            val requestId = "sensei-content-" + sequence.incrementAndGet()
+            val message = runCatching { JSONObject(messageJson) }.getOrElse { JSONObject() }
+            pending[requestId] = callback
+            main.postDelayed({
+                val expired = pending.remove(requestId)
+                expired?.invoke(JSONObject().put("ok", false).put("error", "CONTENT_MESSAGE_TIMEOUT").toString())
+            }, 17000L)
+            val expression = """
+                (function() {
+                  try {
+                    window.postMessage({
+                      __SENSEI_CONTENT_RUNTIME__: 'DISPATCH',
+                      id: ${JSONObject.quote(requestId)},
+                      message: $message
+                    }, '*');
+                  } catch (error) {
+                    window.SenseiContentNative.postContentResponse(
+                      ${JSONObject.quote(requestId)},
+                      JSON.stringify({ok:false,error:String(error && error.message || error)})
+                    );
+                  }
+                })();
+            """.trimIndent()
+            terminal.evaluateJavascript(expression, null)
+        }
+    }
+
     fun command(command: String, payloadJson: String, callback: (String) -> Unit) {
         main.post {
             val terminal = terminalRef?.get()
