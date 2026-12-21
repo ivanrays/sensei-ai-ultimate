@@ -21,6 +21,15 @@ jobs:
           java-version: "17"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+      - name: Validate Android JavaScript runtimes
+        run: |
+          gradle prepareRobotDashboardAssets
+          node --check app/src/main/assets/robot-android-chrome-compat.js
+          node --check app/src/main/assets/robot-content-runtime.js
+          node --check app/src/main/assets/robot-page-bridge-adapter.js
+          node --check app/build/generated/robot-dashboard-assets/robot-dashboard/page-bridge.js
+          node --check app/build/generated/robot-dashboard-assets/robot-dashboard/content.js
+          node --check app/build/generated/robot-dashboard-assets/robot-dashboard/dashboard.js
       - name: Run unit tests
         run: gradle testDebugUnitTest
       - name: Build debug APK
