@@ -170,6 +170,26 @@
     if (event.source !== window) return;
     const data = event.data;
     if (!data || typeof data !== "object") return;
+    if (data.__SENSEI_CONTENT_RUNTIME__ === "STORAGE_SYNC") {
+      const snapshot = data.snapshot || {};
+      for (const area of ["local", "session"]) {
+        const next = snapshot[area] && typeof snapshot[area] === "object" ? snapshot[area] : {};
+        const previous = readArea(area);
+        const changes = {};
+        for (const key of new Set([...Object.keys(previous), ...Object.keys(next)])) {
+          const storageKey = PREFIX + area + "." + key;
+          const before = previous[key], after = next[key];
+          if (JSON.stringify(before) === JSON.stringify(after)) continue;
+          if (after === undefined) localStorage.removeItem(storageKey);
+          else localStorage.setItem(storageKey, JSON.stringify(after));
+          changes[key] = {};
+          if (before !== undefined) changes[key].oldValue = clone(before);
+          if (after !== undefined) changes[key].newValue = clone(after);
+        }
+        if (Object.keys(changes).length) emitStorage(changes, area);
+      }
+      return;
+    }
     if (data.__SENSEI_CONTENT_RUNTIME__ === "RESPONSE") {
       const resolve = pending.get(String(data.id));
       if (!resolve) return;
@@ -228,29 +248,6 @@
     removeListener(fn) { storageListeners.delete(fn); },
     hasListener(fn) { return storageListeners.has(fn); }
   };
-
-  // Chrome storage.onChanged normally spans extension contexts. The Android port
-  // has two WebViews, so poll the shared native store and emit equivalent local
-  // change events when the dashboard edits settings in its own WebView.
-  if (globalThis.SenseiStorage && typeof globalThis.SenseiStorage.getAll === "function") {
-    let previousShared = { local: readArea("local"), session: readArea("session") };
-    setInterval(() => {
-      for (const area of ["local", "session"]) {
-        const next = readArea(area);
-        const previous = previousShared[area] || {};
-        const changes = {};
-        for (const key of new Set([...Object.keys(previous), ...Object.keys(next)])) {
-          const before = previous[key], after = next[key];
-          if (JSON.stringify(before) === JSON.stringify(after)) continue;
-          changes[key] = {};
-          if (before !== undefined) changes[key].oldValue = clone(before);
-          if (after !== undefined) changes[key].newValue = clone(after);
-        }
-        if (Object.keys(changes).length) emitStorage(changes, area);
-        previousShared[area] = next;
-      }
-    }, 1200);
-  }
 
   console.info("[SENSEI] original content-controller runtime ready (shared native storage + message bridge)");
 })();
