@@ -70,7 +70,7 @@ val prepareRobotDashboardAssets = tasks.register("prepareRobotDashboardAssets") 
                 val name = entry.name.trimStart('/')
                 if (name.startsWith("ext/") || name.startsWith("../") || name.contains("/../")) continue
                 if (name !in allowedRootFiles && !name.startsWith("branding/")) continue
-                val destination = outputRoot.resolve(name).canonicalFile
+                val destination = outputRoot.resolve("robot-dashboard").resolve(name).canonicalFile
                 val canonicalRoot = outputRoot.canonicalFile
                 if (!destination.toPath().startsWith(canonicalRoot.toPath())) continue
                 destination.parentFile?.mkdirs()
@@ -80,7 +80,7 @@ val prepareRobotDashboardAssets = tasks.register("prepareRobotDashboardAssets") 
             }
         }
         val required = listOf("dashboard.html", "dashboard.js", "page-bridge.js", "content.js")
-        val missing = required.filterNot { outputRoot.resolve(it).isFile }
+        val missing = required.filterNot { outputRoot.resolve("robot-dashboard/$it").isFile }
         if (missing.isNotEmpty()) {
             throw GradleException("robot-source.zip is incomplete; missing: ${missing.joinToString()}")
         }
