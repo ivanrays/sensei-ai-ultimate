@@ -44,7 +44,7 @@ android {
 val robotSourceArchive = rootProject.file("robot-source.zip")
 val robotGeneratedAssets = layout.buildDirectory.dir("generated/robot-dashboard-assets")
 val prepareRobotDashboardAssets = tasks.register("prepareRobotDashboardAssets") {
-    inputs.file(robotSourceArchive).optional()
+    outputs.upToDateWhen { false }
     outputs.dir(robotGeneratedAssets)
     doLast {
         val outputRoot = robotGeneratedAssets.get().asFile
