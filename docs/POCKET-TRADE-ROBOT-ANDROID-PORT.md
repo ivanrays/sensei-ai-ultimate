@@ -55,3 +55,10 @@ The dashboard sends these principal message families:
 The dashboard compatibility runtime is implemented as an asset but is not yet wired to a dashboard WebView. The original dashboard assets and original `page-bridge.js` still need to be bundled in the APK. The current APK therefore still uses the fallback collector. Do not treat this stage as a completed dashboard port.
 
 The original page bridge handles `GET_STATE/PING`, `CONNECT`, `DISCONNECT`, `TRADE`, `SUBSCRIBE`, `CACHE_MODE`, `HISTORY` and `CLEAR_LOG`. A separate Android dashboard host is still required to route these commands between the local dashboard WebView and the Pocket Option WebView. Strategy tester, diagnostics, profit/trade ledger, and Android lifecycle messages also require native implementations before the original dashboard can run end-to-end.
+
+## Build verification (2026-12-21)
+
+- Android version 0.4.2 compiles successfully and the unit-test workflow completed successfully (run 50807165291).
+- The build artifact is a verified APK archive, but it is still an integration-host build: it does not yet contain the original dashboard/strategy source files.
+- The first host compile attempt failed on a Kotlin Regex replacement lambda; this was corrected by using the matched range and the subsequent CI run passed.
+- Do not distribute 0.4.2 as the completed Robot port. It is an intermediate host/runtime build only.
