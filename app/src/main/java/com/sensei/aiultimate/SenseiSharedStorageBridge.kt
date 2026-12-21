@@ -3,6 +3,7 @@ package com.sensei.aiultimate
 import android.content.Context
 import android.webkit.JavascriptInterface
 import org.json.JSONObject
+import org.json.JSONTokener
 
 /**
  * Shared local storage for the dashboard WebView and Pocket Option content world.
@@ -19,8 +20,8 @@ class SenseiSharedStorageBridge(context: Context) {
         val result = JSONObject()
         preferences.all.forEach { (key, value) ->
             if (key.startsWith(prefix) && value is String) {
-                runCatching { result.put(key.removePrefix(prefix), JSONObject(value)) }
-                    .recoverCatching { result.put(key.removePrefix(prefix), value) }
+                runCatching { result.put(key.removePrefix(prefix), JSONTokener(value).nextValue()) }
+                    .onFailure { result.put(key.removePrefix(prefix), value) }
             }
         }
         return result.toString()
