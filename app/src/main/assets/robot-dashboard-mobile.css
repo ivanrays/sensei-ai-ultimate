@@ -1,0 +1,38 @@
+/* SENSEI Android adaptation layer for the original Pocket TRADE ROBOT dashboard.
+   Load AFTER dashboard.css and holiday.css. Original desktop styling remains untouched. */
+html, body { min-width: 0 !important; width: 100%; max-width: 100%; overflow-x: hidden; }
+body { margin: 0; }
+.appShell { display: flex !important; flex-direction: column !important; width: 100%; min-width: 0 !important; min-height: 100dvh; }
+.sidebar { position: sticky; top: 0; z-index: 50; display: block; width: 100% !important; max-height: none !important; height: auto !important; overflow: visible !important; padding: 7px 8px !important; border-right: 0 !important; border-bottom: 1px solid rgba(104,124,194,.22); }
+.sidebar .brand, .sidebar .planCard, .sidebar .terminalButton { display: none !important; }
+.sidebar .nav, .sidebar .referralNav { display: flex !important; flex-direction: row !important; gap: 6px !important; overflow-x: auto !important; overflow-y: hidden !important; white-space: nowrap; scrollbar-width: none; }
+.sidebar .nav::-webkit-scrollbar, .sidebar .referralNav::-webkit-scrollbar { display: none; }
+.sidebar .navGroup { display: contents !important; }
+.sidebar .navGroupLabel { display: none !important; }
+.sidebar .tab { display: inline-flex !important; flex: 0 0 auto !important; align-items: center; gap: 6px !important; min-height: 38px; padding: 7px 10px !important; }
+.sidebar .tab small { display: none !important; }
+.sidebar .tab > span { width: auto !important; height: auto !important; background: transparent !important; }
+.sidebar .referralNav { margin-top: 6px; }
+.workspace { width: 100%; min-width: 0 !important; min-height: 0; }
+.header { position: sticky; top: 53px; z-index: 40; min-height: 0 !important; padding: 9px 11px !important; gap: 8px; flex-wrap: wrap; }
+.headerActions { width: 100%; justify-content: space-between !important; }
+.topUtilityBar, .terminalLanguageDock { display: none !important; }
+.content { min-width: 0; padding: 10px !important; overflow-x: hidden; }
+.view, .grid, .accountGrid, .connectionLowerGrid, .serverPremiumGrid, .settingsGrid, .builderWorkspace, .builderSide { min-width: 0 !important; grid-template-columns: minmax(0, 1fr) !important; }
+.card, .builderMain, .builderStep { min-width: 0; padding: 12px !important; }
+.formGrid, .formGrid.two, .formGrid.three, .formGrid.four { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.strategyGrid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.ruleComposer.advanced { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.ruleComposer.advanced #addRule { grid-column: 1 / -1 !important; }
+.tableWrap, .assetCatalog, .streamsList { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table { min-width: 560px; }
+button, input, select, textarea { max-width: 100%; }
+.buttonRow, .tradeButtons, .sectionHeadControls { flex-wrap: wrap; }
+@media (max-width: 420px) {
+  .header { top: 50px; }
+  .header h2 { font-size: 17px; }
+  .strategyGrid { grid-template-columns: minmax(0, 1fr) !important; }
+  .formGrid, .formGrid.two, .formGrid.three, .formGrid.four { grid-template-columns: minmax(0, 1fr) !important; }
+  .sectionHead { align-items: flex-start; }
+  .buttonRow > button { flex: 1 1 100%; }
+}
