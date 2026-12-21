@@ -31,7 +31,7 @@ object RobotCommandRouter {
                     if (!window.SenseiRobot || typeof window.SenseiRobot.command !== 'function') {
                       return {ok:false,error:'PAGE_BRIDGE_NOT_READY'};
                     }
-                    return await window.SenseiRobot.command(\${JSONObject.quote(command)}, \${safePayload});
+                    return await window.SenseiRobot.command(${JSONObject.quote(command)}, ${safePayload});
                   } catch (e) {
                     return {ok:false,error:String(e && e.message || e)};
                   }
