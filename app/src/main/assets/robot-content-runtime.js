@@ -78,12 +78,12 @@
     const promise = new Promise(resolve => {
       pending.set(id, resolve);
       try {
-        if (!globalThis.SenseiNative || typeof globalThis.SenseiNative.postContentMessage !== "function") {
+        if (!globalThis.SenseiContentNative || typeof globalThis.SenseiContentNative.postContentMessage !== "function") {
           pending.delete(id);
           resolve({ ok: false, error: "SENSEI_NATIVE_CONTENT_BRIDGE_MISSING" });
           return;
         }
-        globalThis.SenseiNative.postContentMessage(JSON.stringify(message || {}), id);
+        globalThis.SenseiContentNative.postContentMessage(JSON.stringify(message || {}), id);
       } catch (error) {
         pending.delete(id);
         resolve({ ok: false, error: String(error?.message || error) });
