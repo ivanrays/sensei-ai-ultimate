@@ -129,13 +129,30 @@ Build note: workflow run `50808402692` compiled the first isolated-world host/ru
 
 ## Source archive packaging hook (0.4.4)
 
-The Android Gradle build now looks for `robot-source.zip` at the repository root.
-When present, it extracts the original root-level extension files into the generated
-`assets/robot-dashboard/` directory, preserving the original dashboard CSS/JS,
-i18n, page bridge, content controller, icons and branding assets. The duplicate
-`ext/` subtree in the supplied archive is ignored. The build fails if any of
-`dashboard.html`, `dashboard.js`, `page-bridge.js` or `content.js` is missing.
+The archive was committed at the repository root as `robot-source.zip` (5,631,010 bytes).
+Workflow run `50812248936` completed successfully: unit tests, Android build and artifact
+upload all passed. Artifact `17442736518` was inspected after download; the APK contains
+the original `dashboard.html`, `dashboard.js`, `dashboard.css`, `content.js`,
+`page-bridge.js` and `i18n-bundled.js` under `assets/robot-dashboard/`.
+The archive itself is not copied into the APK; Gradle extracts approved root-level files
+and ignores the duplicate `ext/` subtree.
 
-This keeps the source archive out of the APK while bundling the unpacked files as
-normal Android assets. Without `robot-source.zip`, the build intentionally retains
-the existing fallback collector and does not claim that the original engine is loaded.
+### Shared Android storage work
+
+A native `SenseiSharedStorageBridge` now provides a common on-device key/value store
+to both the dashboard WebView and the Pocket Option WebView. Both Chrome-compatibility
+runtimes use it when the interface is available, with localStorage fallback. This
+addresses the separate-origin problem that otherwise kept dashboard strategy settings
+isolated from the content controller's storage. Cross-WebView change notifications
+and the remaining background-worker message handlers still need implementation.
+
+### Verified boundary after archive packaging
+
+The APK packaging and source presence are verified, but this is not yet a full feature-
+parity port. The Chrome MV3 background service worker is not running as-is in Android;
+its required local handlers still need native/runtime replacements. The strategy tester,
+market-cache bridge to live snapshots, diagnostics/ledger handlers, and SENSEI-owned
+trade authorization are not all complete. Automatic trade execution remains blocked.
+A successful compile does not prove Pocket Option authentication, live OTC ticks,
+strategy signals, tester results or order execution. Those require runtime tests and
+real implementations before any LIVE or auto-trading status is shown.
