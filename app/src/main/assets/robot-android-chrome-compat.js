@@ -101,17 +101,16 @@
   async function sendToPocket(message = {}) {
     const type = String(message.type || "");
     if (type === "PO_FIND_TAB") return { ok: true, tab: { id: 1, title: "Pocket Option", url: location.href, status: "complete" } };
-    if (type === "PO_GET_LAST_STATE" || type === "PO_GET_STATE" || type === "PO_GET_DIAGNOSTICS") {
+    if (type === "PO_GET_LAST_STATE" || type === "PO_GET_STATE") {
       let live = null;
       try { live = await window.SenseiRobot?.command("GET_STATE"); } catch (_) {}
       const stored = await chrome.storage.local.get(["poBridgeState", "poProfitStats"]);
       const state = live?.state || stored.poBridgeState || null;
       if (state) await chrome.storage.local.set({ poBridgeState: state });
-      if (type === "PO_GET_DIAGNOSTICS") return { ok: true, diagnostics: state || {}, localOnly: true };
       return { ok: true, state, profitStats: stored.poProfitStats || null };
     }
-    if (type === "PO_GET_LIVE_BROKER_STATS") {
-      try { return await window.SenseiRobot.command("PO_GET_LIVE_BROKER_STATS"); }
+    if (type === "PO_GET_DIAGNOSTICS" || type === "PO_GET_LIVE_BROKER_STATS" || type === "PO_CLEAR_LOG") {
+      try { return await window.SenseiRobot.command(type); }
       catch (error) { return { ok: false, error: String(error?.message || error) }; }
     }
     if (type === "PO_GET_PROFIT_STATS") {
