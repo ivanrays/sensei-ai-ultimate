@@ -363,7 +363,9 @@
     }
     if (event === "updateHistoryNewFast" || event === "updateHistoryNew" ||
         event === "updateHistory" || event === "loadHistoryPeriod") {
-      extractTicks(payload, "pocket-option-history", scannerAsset);
+      const tickSource = source === "pocket-option-history" ? "pocket-option-history" : "pocket-option-live";
+      const fallback = source === "pocket-option-history" ? scannerAsset : visibleAsset;
+      extractTicks(payload, tickSource, fallback);
       if (source === "pocket-option-history") {
         historyPending = false;
         if (historyTimeout) clearTimeout(historyTimeout);
