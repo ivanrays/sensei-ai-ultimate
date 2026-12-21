@@ -15,6 +15,11 @@
   const clone = value => value == null ? value : JSON.parse(JSON.stringify(value));
 
   function readArea(area) {
+    try {
+      if (globalThis.SenseiStorage && typeof globalThis.SenseiStorage.getAll === "function") {
+        return JSON.parse(globalThis.SenseiStorage.getAll(area) || "{}");
+      }
+    } catch (error) { console.warn("[SENSEI] native storage read failed", error); }
     const out = {};
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
@@ -48,7 +53,7 @@
           const storageKey = PREFIX + area + "." + key;
           let oldValue;
           try { oldValue = JSON.parse(localStorage.getItem(storageKey)); } catch (_) {}
-          localStorage.setItem(storageKey, JSON.stringify(value));
+          if (globalThis.SenseiStorage && typeof globalThis.SenseiStorage.put === "function") globalThis.SenseiStorage.put(area, key, JSON.stringify(value));\n          else localStorage.setItem(storageKey, JSON.stringify(value));
           changes[key] = { oldValue: clone(oldValue), newValue: clone(value) };
         }
         emitStorage(changes, area);
@@ -62,14 +67,14 @@
           const storageKey = PREFIX + area + "." + key;
           let oldValue;
           try { oldValue = JSON.parse(localStorage.getItem(storageKey)); } catch (_) {}
-          localStorage.removeItem(storageKey);
+          if (globalThis.SenseiStorage && typeof globalThis.SenseiStorage.remove === "function") globalThis.SenseiStorage.remove(area, key);\n          else localStorage.removeItem(storageKey);
           if (oldValue !== undefined) changes[key] = { oldValue: clone(oldValue) };
         }
         emitStorage(changes, area);
         if (typeof callback === "function") callback();
         return Promise.resolve();
       },
-      clear(callback) { return this.remove(Object.keys(readArea(area)), callback); }
+      clear(callback) {\n        if (globalThis.SenseiStorage && typeof globalThis.SenseiStorage.clear === "function") globalThis.SenseiStorage.clear(area);\n        else return this.remove(Object.keys(readArea(area)), callback);\n        if (typeof callback === "function") callback();\n        return Promise.resolve();\n      }
     };
   }
 
