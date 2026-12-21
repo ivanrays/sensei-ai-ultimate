@@ -52,6 +52,8 @@ class PocketTerminalActivity : Activity() {
         root.addView(status)
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
+            settings.userAgentString = settings.userAgentString.replace("; wv", "")
+            keepScreenOn = true
             settings.domStorageEnabled = true
             settings.databaseEnabled = true
             settings.loadsImagesAutomatically = true
