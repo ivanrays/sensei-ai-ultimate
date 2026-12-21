@@ -12,6 +12,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Button
 import android.widget.EditText
+import android.text.InputType
 import android.graphics.Color
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -87,6 +88,7 @@ class PocketTerminalActivity : Activity() {
     private fun promptToken() {
         val input = EditText(this).apply {
             hint = "COLLECTOR_INGEST_TOKEN из Cloudflare"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             setSingleLine(true)
         }
         AlertDialog.Builder(this)
