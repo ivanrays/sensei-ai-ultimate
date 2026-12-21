@@ -114,8 +114,8 @@
     } catch { return null; }
   }
 
-  function addTick(symbolValue, timeValue, priceValue, source) {
-    const symbol = normalizeSymbol(symbolValue) || currentAsset;
+  function addTick(symbolValue, timeValue, priceValue, source, fallback = null) {
+    const symbol = normalizeSymbol(symbolValue) || fallback;
     const timestamp = timestampMs(timeValue);
     const price = Number(priceValue);
     if (!symbol || !timestamp || !Number.isFinite(price) || price <= 0) return;
@@ -137,7 +137,7 @@
     else if (!flushTimer) flushTimer = setTimeout(flush, 450);
   }
 
-  function extractTicks(payload, source, fallback = currentAsset) {
+  function extractTicks(payload, source, fallback = null) {
     let count = 0;
     const walk = (value, depth = 0, contextSymbol = fallback) => {
       if (depth > 10 || value == null) return;
@@ -148,7 +148,7 @@
           const symbol = normalizeSymbol(value[0]);
           if (symbol) { addTick(symbol, value[1], value[2], source); count++; }
         } else if (value.length === 2 && contextSymbol) {
-          addTick(contextSymbol, value[0], value[1], source); count++;
+          addTick(contextSymbol, value[0], value[1], source, contextSymbol); count++;
         }
         for (const item of value) walk(item, depth + 1, contextSymbol);
         return;
@@ -158,7 +158,7 @@
       const time = value.time ?? value.timestamp ?? value.ts ?? value.createdAt ?? value.date;
       const isOhlc = value.open != null || value.high != null || value.low != null || value.o != null || value.h != null || value.l != null;
       const price = value.price ?? value.quote ?? value.rate ?? (!isOhlc ? (value.close ?? value.value) : null);
-      if (symbol && time != null && price != null) { addTick(symbol, time, price, source); count++; }
+      if (symbol && time != null && price != null) { addTick(symbol, time, price, source, contextSymbol); count++; }
       for (const [key, item] of Object.entries(value)) {
         const keySymbol = normalizeSymbol(key) || symbol;
         walk(item, depth + 1, keySymbol);
@@ -334,6 +334,7 @@
     if (!frame) return;
     if (direction === "out" && socket !== scanner && frame.event === "auth") {
       captureAuth(frame.payload, socket);
+      status("Pocket Option отправил данные авторизации · жду подтверждение сервера");
       return;
     }
     if (direction === "out" && socket !== scanner && frame.event === "changeSymbol") {
@@ -378,8 +379,11 @@
     if (event === "successauth" || event === "auth/success") {
       if (source === "pocket-option-history") {
         scannerReady = true;
-        status("Сканер истории подключён · OTC-пар " + symbols.size);
+        status("Авторизация сканера подтверждена · OTC-пар " + symbols.size);
         scheduleScan(100);
+      } else {
+        status("Pocket Option подтвердил авторизацию · подключаю рыночные данные");
+        if (activeAuth && !scanner) startScanner();
       }
     }
   }
@@ -387,8 +391,10 @@
   function isMarketSocket(url) {
     try {
       const parsed = new URL(String(url || ""), location.href);
+      const value = String(url || "").toLowerCase();
       const hostname = parsed.hostname.toLowerCase();
-      return hostname === "po.market" || hostname.endsWith(".po.market");
+      return hostname === "po.market" || hostname.endsWith(".po.market") ||
+        value.includes("po.market") || value.includes("pocketoption") || value.includes("/socket.io");
     } catch { return false; }
   }
 
