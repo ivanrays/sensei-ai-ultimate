@@ -317,6 +317,7 @@
     const text = await decodeRaw(raw);
     if (!text) return;
     const meta = socketMeta.get(socket);
+    if (!meta?.market) return;
     if (direction === "in" && raw !== text && meta?.pending) {
       let attachment;
       try { attachment = JSON.parse(text); } catch { attachment = text; }
@@ -383,9 +384,17 @@
     }
   }
 
+  function isMarketSocket(url) {
+    try {
+      const parsed = new URL(String(url || ""), location.href);
+      const hostname = parsed.hostname.toLowerCase();
+      return hostname === "po.market" || hostname.endsWith(".po.market");
+    } catch { return false; }
+  }
+
   function registerSocket(socket, url) {
     if (socketMeta.has(socket)) return;
-    socketMeta.set(socket, { url: String(url || ""), pending: null });
+    socketMeta.set(socket, { url: String(url || ""), market: isMarketSocket(url), pending: null });
     socket.addEventListener("message", event => { void handleRaw(socket, event.data, "in"); });
   }
 
