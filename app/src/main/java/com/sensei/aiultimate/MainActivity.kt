@@ -115,6 +115,13 @@ class MainActivity : Activity() {
         }
         root.addView(start, matchWrap())
 
+        val robotDashboard = Button(this).apply {
+            text = "POCKET TRADE ROBOT · ПАНЕЛЬ SENSEI"
+            isAllCaps = false
+            setOnClickListener { startActivity(Intent(this@MainActivity, RobotDashboardActivity::class.java)) }
+        }
+        root.addView(robotDashboard, matchWrap())
+
         val pocket = Button(this).apply {
             text = "ПОДКЛЮЧИТЬ POCKET OPTION · СБОР КОТИРОВОК"
             isAllCaps = false
