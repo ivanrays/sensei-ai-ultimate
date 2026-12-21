@@ -115,6 +115,13 @@ class MainActivity : Activity() {
         }
         root.addView(start, matchWrap())
 
+        val pocket = Button(this).apply {
+            text = "ПОДКЛЮЧИТЬ POCKET OPTION · СБОР КОТИРОВОК"
+            isAllCaps = false
+            setOnClickListener { startActivity(Intent(this@MainActivity, PocketTerminalActivity::class.java)) }
+        }
+        root.addView(pocket, matchWrap())
+
         val analyze = Button(this).apply {
             text = "АНАЛИЗИРОВАТЬ СКРИНШОТ"
             isAllCaps = false
