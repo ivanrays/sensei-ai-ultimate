@@ -133,6 +133,7 @@ class RobotDashboardActivity : Activity() {
         webChromeClient = WebChromeClient()
         webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView, url: String) {
+                if (view === terminal) RobotCommandRouter.replayStorageSnapshot()
                 if (view === terminal && (
                     status.text.isNullOrBlank() ||
                     status.text.startsWith("Подготовка") ||
