@@ -401,8 +401,8 @@
     try { Object.defineProperty(WrappedWebSocket, key, { value: NativeWebSocket[key] }); } catch {}
   }
   NativeWebSocket.prototype.send = function(data) {
-    if (!socketMeta.has(this)) registerSocket(this, this.url || "");
-    void handleRaw(this, data, "out");
+    if (this !== scanner && !socketMeta.has(this)) registerSocket(this, this.url || "");
+    if (this !== scanner) void handleRaw(this, data, "out");
     return nativeSend.call(this, data);
   };
   window.WebSocket = WrappedWebSocket;
