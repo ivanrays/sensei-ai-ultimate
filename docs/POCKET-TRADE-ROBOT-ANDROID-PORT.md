@@ -156,3 +156,28 @@ trade authorization are not all complete. Automatic trade execution remains bloc
 A successful compile does not prove Pocket Option authentication, live OTC ticks,
 strategy signals, tester results or order execution. Those require runtime tests and
 real implementations before any LIVE or auto-trading status is shown.
+
+
+## Shared storage and dashboard handler pass (0.4.5)
+
+- Added `SenseiSharedStorageBridge` backed by Android SharedPreferences and exposed
+  to both dashboard and Pocket Option WebViews. Local/session key-value data is
+  persisted on-device and shared across the two WebView origins.
+- The content runtime polls the shared store and emits Chrome-compatible
+  `storage.onChanged` events when the dashboard changes settings in its own WebView.
+- Corrected old-value handling for writes/removals when the native shared store is active.
+- Dashboard state sync is local-only; `PT_SERVER_SYNC` does not contact the original
+  vendor backend or fabricate a server session.
+- Routed original content-controller commands for broker statistics, diagnostics,
+  log clearing and tester history collection through the isolated message listener.
+- Added local-only profit-stat and trade-ledger storage handlers. These are local
+  records, not proof of broker settlement or execution.
+
+Still incomplete: the original MV3 background service worker is not running on
+Android. Server-signal subscriptions, server-side tester jobs, remote control,
+affiliate/partner integrations, and trade execution remain disabled or unavailable.
+The Strategy Tester cannot claim server-backed results without a SENSEI-owned tester
+engine. Market snapshots are parsed locally by the original content controller, but
+the original server-signal evaluation pipeline is not connected to a replacement
+SENSEI service. Auto-trading remains disabled pending an independently validated
+SENSEI order gate and DEMO order reconciliation.
