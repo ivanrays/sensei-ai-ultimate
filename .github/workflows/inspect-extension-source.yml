@@ -1,0 +1,25 @@
+name: Inspect original extension source
+on:
+  push:
+    branches:
+      - inspect/extension-signal-bridge-20261228
+permissions:
+  contents: read
+  actions: read
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract extension source
+        run: |
+          mkdir -p extracted
+          unzip -l robot-source.zip
+          unzip -o robot-source.zip -d unpacked
+          find unpacked -type f \( -name 'server-client.js' -o -name 'background.js' -o -name 'content.js' -o -name 'page-bridge.js' -o -name 'manifest.json' \) -print
+          find unpacked -type f \( -name 'server-client.js' -o -name 'background.js' -o -name 'content.js' -o -name 'page-bridge.js' -o -name 'manifest.json' \) -exec cp --parents {} extracted/ \;
+      - uses: actions/upload-artifact@v4
+        with:
+          name: original-extension-source-inspection
+          path: extracted/
+          retention-days: 2
